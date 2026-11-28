@@ -18,6 +18,7 @@ private struct ShareItems: Identifiable {
 struct NFCToolsView: View {
     @Binding var path: [Screens]
     @StateObject private var vm = NFCViewModel()
+    @StateObject private var tutorial = TutorialManager()
     @State private var shareItems: ShareItems?
     @State private var logoTapCount = 0
     @State private var lastLogoTapTime: Date?
@@ -83,14 +84,23 @@ struct NFCToolsView: View {
         .onTapGesture {
             dismissKeyboard()
         }
+        .overlayPreferenceValue(TutorialAnchorKey.self) { anchors in
+            Group {
+                if tutorial.isActive {
+                    TutorialOverlayView(manager: tutorial, anchors: anchors)
+                        .transition(.opacity)
+                }
+            }
+        }
         .sheet(item: $vm.selectedSheet) { icon in
             EditLinkSheet(
                 icon: icon,
                 inputText: $vm.sheetInputText,
                 isSaveEnabled: vm.isSheetSaveEnabled,
+                messageInput: vm.messageInput,
                 onSave: vm.saveLink
             )
-            .presentationDetents([.height(360)])
+            .presentationDetents([.height(EditLinkSheet.height(for: icon))])
         }
         .sheet(item: $shareItems) { share in
             ShareActivityView(
@@ -109,6 +119,27 @@ struct NFCToolsView: View {
         .onAppear {
             AppStoreReviewManager.shared.recordAppLaunch()
             isTesterModeEnabled = TesterModeManager.shared.isEnabled
+            tutorial.onFinish = { completed, step in
+                if completed {
+                    FirebaseAnalyticsManager.shared.track(.tutorialCompleted)
+                } else {
+                    FirebaseAnalyticsManager.shared.track(.tutorialSkipped(step: step?.id ?? 0))
+                }
+            }
+            if tutorial.shouldAutoStart {
+                // Let the home screen settle so the highlight lands on the final layout.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    startTutorial()
+                }
+            }
+        }
+    }
+
+    private func startTutorial() {
+        guard !tutorial.isActive, vm.selectedSheet == nil else { return }
+        dismissKeyboard()
+        withAnimation(.easeInOut(duration: 0.25)) {
+            tutorial.start()
         }
     }
 
@@ -178,6 +209,10 @@ struct NFCToolsView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
+            // Mirrors the help button width so the logo stays centered.
+            Color.clear
+                .frame(width: 32, height: 32)
+
 //            Button(action: {
 //                InteractionFeedback.tap()
 //            }) {
@@ -210,6 +245,20 @@ struct NFCToolsView: View {
             }
 
             Spacer()
+
+            // Reopens the quick tip tour.
+            Button(action: {
+                InteractionFeedback.tap()
+                startTutorial()
+            }) {
+                Image(systemName: "questionmark.circle")
+                    .font(.system(size: 20, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.4))
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show tutorial")
 
 //            Button(action: {
 //                InteractionFeedback.tap()
@@ -259,10 +308,20 @@ struct NFCToolsView: View {
                         vm.longPress(icon: icon)
                     }
                 )
+                .tutorialTarget(tutorialTarget(for: icon.type))
             }
         }
         .frame(maxWidth: .infinity)
+        .tutorialTarget(.buttonGrid)
        
+    }
+
+    private func tutorialTarget(for type: NFCIconType) -> TutorialTarget? {
+        switch type {
+        case .social: return .socialButton
+        case .chat: return .messagesButton
+        default: return nil
+        }
     }
 
     private var inputSection: some View {
@@ -283,6 +342,7 @@ struct NFCToolsView: View {
             }
         )
         .animation(.easeInOut(duration: 0.2), value: vm.mainInputText)
+        .tutorialTarget(.mainField)
         .padding(.top, 8)
     }
 
@@ -305,6 +365,7 @@ struct NFCToolsView: View {
         .buttonStyle(.plain)
         .allowsHitTesting(vm.isWriteEnabled)
         .animation(.easeInOut(duration: 0.2), value: vm.isWriteEnabled)
+        .tutorialTarget(.writeButton)
         .padding(.top, 2)
     }
 

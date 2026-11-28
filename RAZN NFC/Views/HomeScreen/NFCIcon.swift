@@ -21,12 +21,31 @@ struct NFCIcon: Identifiable, Equatable {
         guard let savedLink else { return false }
         return !savedLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    /// Service recognized from the saved link (Instagram, WhatsApp …), nil if none/unknown.
+    var detectedService: LinkService? {
+        hasLink ? ServiceDetector.detect(savedLink) : nil
+    }
+
+    /// Name shown under the button: the service name for recognized links
+    /// (when `ServiceBranding.mode == .iconAndName`), otherwise the category name.
+    var displayLabel: String {
+        guard let service = detectedService, ServiceBranding.mode == .iconAndName else {
+            return type.label
+        }
+        return service.name
+    }
+
+    /// Icon shown on the button: the service icon for recognized links, otherwise the category icon.
+    var displayIcon: ButtonIcon {
+        detectedService?.icon ?? type.defaultIcon
+    }
 }
 
 struct NFCIcon_Previews: PreviewProvider {
     static var previews: some View {
         let icon = NFCIcon(type: .custom, savedLink: "https://example.com")
-        return Text("\(icon.type.label) - Has Link: \(icon.hasLink ? "Yes" : "No")")
+        return Text("\(icon.displayLabel) - Has Link: \(icon.hasLink ? "Yes" : "No")")
             .padding()
     }
 }

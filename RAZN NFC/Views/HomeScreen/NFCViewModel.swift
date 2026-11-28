@@ -14,18 +14,25 @@ final class NFCViewModel: ObservableObject {
     @Published var selectedIconType: NFCIconType?
     @Published var selectedSheet: NFCIcon?
     @Published var sheetInputText: String = ""
+    /// Smart phone/link field state, only while the Messages (`.chat`) sheet is open.
+    @Published var messageInput: MessageInputModel?
     @Published var toastMessage: String?
     @Published var nfcAlertMessage: String = ""
     @Published var showNFCAlert: Bool = false
 
     private var toastTask: Task<Void, Never>?
     private let nfcReader = NFCReader()
+    private let defaults: UserDefaults
     private var cancellables = Set<AnyCancellable>()
 
-    init() {
+    static func storageKey(for type: NFCIconType) -> String {
+        "nfc_link_\(type.rawValue)"
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         icons = NFCIconType.displayOrder.map { type in
-            let key = "nfc_link_\(type.rawValue)"
-            let saved = UserDefaults.standard.string(forKey: key)
+            let saved = defaults.string(forKey: NFCViewModel.storageKey(for: type))
             return NFCIcon(type: type, savedLink: saved)
         }
         bindNFCAlerts()
@@ -42,6 +49,9 @@ final class NFCViewModel: ObservableObject {
     }
 
     var isSheetSaveEnabled: Bool {
+        if let messageInput {
+            return messageInput.canSave(hasExistingLink: selectedSheet?.hasLink == true)
+        }
         let t = sheetInputText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty { return true }
         // Allow saving an empty field only when clearing an existing stored URL.
@@ -90,19 +100,32 @@ final class NFCViewModel: ObservableObject {
     }
 
     func longPress(icon: NFCIcon) {
-        selectedSheet = icon
-        sheetInputText = icon.savedLink ?? ""
+        let latestIcon = icons.first(where: { $0.type == icon.type }) ?? icon
+        sheetInputText = latestIcon.savedLink ?? ""
+        messageInput = latestIcon.type == .chat
+            ? MessageInputModel(savedLink: latestIcon.savedLink, defaults: defaults)
+            : nil
+        selectedSheet = latestIcon
+    }
+
+    /// Text that will be stored for the open sheet ("" clears the button).
+    var pendingSheetLink: String? {
+        if let messageInput {
+            return messageInput.outputLink
+        }
+        return sheetInputText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func saveLink() {
         guard let type = selectedSheet?.type else { return }
-        let trimmed = sheetInputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let key = "nfc_link_\(type.rawValue)"
+        guard let pending = pendingSheetLink else { return }
+        let trimmed = pending.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = Self.storageKey(for: type)
 
         if trimmed.isEmpty {
-            UserDefaults.standard.removeObject(forKey: key)
+            defaults.removeObject(forKey: key)
         } else {
-            UserDefaults.standard.set(trimmed, forKey: key)
+            defaults.set(trimmed, forKey: key)
         }
 
         let savedLink = trimmed.isEmpty ? nil : trimmed
@@ -117,7 +140,11 @@ final class NFCViewModel: ObservableObject {
             selectedIconType = nil
         }
 
-        showToast("Link saved!")
+        if let savedLink, let service = ServiceDetector.detect(savedLink) {
+            showToast("\(service.name) link saved!")
+        } else {
+            showToast(savedLink == nil ? "Link removed" : "Link saved!")
+        }
         // Delay sheet dismissal slightly so the same tap cannot pass through
         // and accidentally trigger controls in the underlying view.
         Task { @MainActor [weak self] in
@@ -231,19 +258,7 @@ final class NFCViewModel: ObservableObject {
     }
 
     private func normalizeURLInput(_ input: String?) -> String {
-        let trimmed = input?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !trimmed.isEmpty else {
-            return ""
-        }
-
-        let lowercased = trimmed.lowercased()
-        if lowercased.hasPrefix("http://") ||
-            lowercased.hasPrefix("https://") ||
-            lowercased.hasPrefix("www.") {
-            return trimmed
-        }
-
-        return "https://\(trimmed)"
+        LinkNormalizer.normalize(input)
     }
 }
 
