@@ -50,6 +50,8 @@ extension FirebaseAnalyticsManager {
         case selectedQuickButtonCategory(category: String)
         case reviewPopupShown
         case quickButtonOpenedInBrowser(category: String)
+        case tutorialCompleted
+        case tutorialSkipped(step: Int)
 
         // MARK: Event Name
 
@@ -71,6 +73,12 @@ extension FirebaseAnalyticsManager {
 
             case .quickButtonOpenedInBrowser:
                 return "quick_button_opened_in_browser"
+
+            case .tutorialCompleted:
+                return "tutorial_completed"
+
+            case .tutorialSkipped:
+                return "tutorial_skipped"
             }
         }
 
@@ -88,6 +96,11 @@ extension FirebaseAnalyticsManager {
             case .quickButtonOpenedInBrowser(let category):
                 return [
                     "category": category
+                ]
+
+            case .tutorialSkipped(let step):
+                return [
+                    "step": step
                 ]
 
             default:

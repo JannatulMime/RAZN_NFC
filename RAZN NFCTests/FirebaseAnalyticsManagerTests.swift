@@ -56,4 +56,14 @@ final class FirebaseAnalyticsManagerTests: XCTestCase {
         )
         XCTAssertEqual(sut.resolvedEventName(for: .reviewPopupShown), "tester_review_popup_shown")
     }
+
+    func testTutorialEvents() {
+        let suite = makeSuiteName()
+        let sut = makeSUT(suiteName: suite)
+
+        XCTAssertEqual(sut.resolvedEventName(for: .tutorialCompleted), "tutorial_completed")
+        XCTAssertEqual(sut.resolvedEventName(for: .tutorialSkipped(step: 3)), "tutorial_skipped")
+        XCTAssertEqual(FirebaseAnalyticsManager.AnalyticsEvent.tutorialSkipped(step: 3).parameters?["step"] as? Int, 3)
+        XCTAssertNil(FirebaseAnalyticsManager.AnalyticsEvent.tutorialCompleted.parameters)
+    }
 }

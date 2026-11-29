@@ -1,0 +1,231 @@
+//
+//  MessageInputModelTests.swift
+//  RAZN NFCTests
+//
+//  Smart Messages / WhatsApp field (feature 1).
+//
+
+import XCTest
+
+@testable import RAZN_NFC
+
+final class MessageInputModelTests: XCTestCase {
+
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "com.razn.message.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        // Deterministic starting country regardless of the simulator's region.
+        defaults.set("IT", forKey: PhoneNumberService.lastCountryDefaultsKey)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        defaults = nil
+        super.tearDown()
+    }
+
+    private func makeSUT(savedLink: String? = nil) -> MessageInputModel {
+        MessageInputModel(savedLink: savedLink, defaults: defaults, locale: Locale(identifier: "en_US"))
+    }
+
+    // MARK: - Classification
+
+    func testClassify() {
+        XCTAssertEqual(MessageInputModel.classify(""), .empty)
+        XCTAssertEqual(MessageInputModel.classify("+39 366 676 0704"), .phone)
+        XCTAssertEqual(MessageInputModel.classify("366-676-0704"), .phone)
+        XCTAssertEqual(MessageInputModel.classify("+"), .phone)
+        XCTAssertEqual(MessageInputModel.classify("https://t.me/razn"), .link)
+        XCTAssertEqual(MessageInputModel.classify("wa.me/393666760704"), .link)
+        XCTAssertEqual(MessageInputModel.classify("sgnl://signal.me/#p/+39366"), .link)
+        XCTAssertEqual(MessageInputModel.classify("@razn"), .text)
+    }
+
+    // MARK: - Default state
+
+    func testStartsInPhoneModeWithDefaultCountry() {
+        let sut = makeSUT()
+        XCTAssertEqual(sut.mode, .phone)
+        XCTAssertEqual(sut.country?.iso, "IT")
+        XCTAssertTrue(sut.isEmpty)
+        XCTAssertEqual(sut.phonePlaceholder, "312 345 6789")
+        XCTAssertNil(sut.statusText)
+    }
+
+    // MARK: - Phone number → WhatsApp link (the example from the brief)
+
+    func testTypedNumberBecomesWhatsAppLink() {
+        let sut = makeSUT()
+        sut.updatePhoneText("3666760704")
+
+        XCTAssertEqual(sut.phoneText, "366 676 0704")
+        XCTAssertTrue(sut.isPhoneValid)
+        XCTAssertEqual(sut.e164, "+393666760704")
+        XCTAssertEqual(sut.outputLink, "https://wa.me/393666760704")
+        XCTAssertEqual(sut.statusText, "WhatsApp · +393666760704")
+        XCTAssertTrue(sut.canSave(hasExistingLink: false))
+    }
+
+    func testFormatsWhileTyping() {
+        let sut = makeSUT()
+        var typed = ""
+        let expected = ["3", "36", "366", "366 6", "366 67", "366 676", "366 676 0", "366 676 07", "366 676 070", "366 676 0704"]
+        for (index, digit) in "3666760704".enumerated() {
+            typed = sut.phoneText + String(digit)
+            sut.updatePhoneText(typed)
+            XCTAssertEqual(sut.phoneText, expected[index])
+        }
+    }
+
+    func testPastedSpacesAndDashesAreCleaned() {
+        let sut = makeSUT()
+        sut.paste(" 366-676-0704 ")
+        XCTAssertEqual(sut.mode, .phone)
+        XCTAssertEqual(sut.e164, "+393666760704")
+    }
+
+    func testUserDoesNotNeedToTypeCallingCodeButCan() {
+        let sut = makeSUT()
+        sut.selectCountry(PhoneNumberService.shared.country(iso: "DE")!)
+
+        sut.paste("+39 366 676 0704")
+        XCTAssertEqual(sut.country?.iso, "IT", "International number selects the right country")
+        XCTAssertEqual(sut.phoneText, "366 676 0704", "Calling code moves into the selector")
+        XCTAssertEqual(sut.outputLink, "https://wa.me/393666760704")
+    }
+
+    func testTypingPlusCodeMovesIntoSelector() {
+        let sut = makeSUT()
+        sut.selectCountry(PhoneNumberService.shared.country(iso: "DE")!)
+
+        sut.updatePhoneText("+")
+        XCTAssertEqual(sut.phoneText, "+")
+        sut.updatePhoneText("+3")
+        XCTAssertEqual(sut.phoneText, "+3")
+        XCTAssertEqual(sut.country?.iso, "DE")
+        sut.updatePhoneText("+39")
+        XCTAssertEqual(sut.country?.iso, "IT")
+        XCTAssertEqual(sut.phoneText, "")
+        sut.updatePhoneText("3")
+        XCTAssertEqual(sut.phoneText, "3")
+    }
+
+    func testInvalidNumberCannotBeSaved() {
+        let sut = makeSUT()
+        sut.updatePhoneText("12345")
+        XCTAssertFalse(sut.isPhoneValid)
+        XCTAssertNil(sut.outputLink)
+        XCTAssertFalse(sut.canSave(hasExistingLink: true))
+        XCTAssertEqual(sut.statusText, "Invalid number")
+    }
+
+    func testChangingCountryRevalidates() {
+        let sut = makeSUT()
+        sut.updatePhoneText("7911123456")
+        XCTAssertFalse(sut.isPhoneValid, "Not an Italian number")
+
+        sut.selectCountry(PhoneNumberService.shared.country(iso: "GB")!)
+        XCTAssertTrue(sut.isPhoneValid)
+        XCTAssertEqual(sut.e164, "+447911123456")
+        XCTAssertEqual(defaults.string(forKey: PhoneNumberService.lastCountryDefaultsKey), "GB", "Last country is remembered")
+    }
+
+    func testNationalPrefixIsRemovedForWhatsApp() {
+        let sut = makeSUT()
+        sut.selectCountry(PhoneNumberService.shared.country(iso: "GB")!)
+        sut.paste("07911 123456")
+        XCTAssertEqual(sut.outputLink, "https://wa.me/447911123456")
+    }
+
+    func testBackspaceOverFormattingCharacterDeletesADigit() {
+        let sut = makeSUT()
+        sut.updatePhoneText("366676")
+        XCTAssertEqual(sut.phoneText, "366 676")
+        // Same digits, one character shorter = the space was deleted.
+        sut.updatePhoneText("366676")
+        XCTAssertEqual(sut.phoneText, "366 67")
+    }
+
+    // MARK: - URLs are saved unchanged
+
+    func testPastedURLSwitchesToLinkModeAndIsNotChanged() {
+        let links = [
+            "https://t.me/razn",
+            "https://wa.me/393666760704",
+            "https://wa.me/393666760704?text=Ciao",
+            "https://signal.me/#p/+393666760704",
+            "sgnl://signal.me/#p/+393666760704",
+            "tg://resolve?domain=razn",
+            "https://www.instagram.com/razn.it",
+        ]
+        for link in links {
+            let sut = makeSUT()
+            sut.paste(link)
+            XCTAssertEqual(sut.mode, .link, link)
+            XCTAssertEqual(sut.linkText, link, link)
+            XCTAssertEqual(sut.outputLink, link, link)
+        }
+    }
+
+    func testURLTypedIntoPhoneFieldSwitchesToLinkMode() {
+        let sut = makeSUT()
+        sut.updatePhoneText("https://t.me/razn")
+        XCTAssertEqual(sut.mode, .link)
+        XCTAssertEqual(sut.linkText, "https://t.me/razn")
+    }
+
+    func testPhonePastedIntoLinkFieldSwitchesToPhoneMode() {
+        let sut = makeSUT()
+        sut.toggleMode()
+        XCTAssertEqual(sut.mode, .link)
+        sut.updateLinkText("+39 366 676 0704")
+        XCTAssertEqual(sut.mode, .phone)
+        XCTAssertEqual(sut.e164, "+393666760704")
+    }
+
+    func testTypingDigitsInLinkModeStaysInLinkMode() {
+        let sut = makeSUT()
+        sut.toggleMode()
+        sut.updateLinkText("3")
+        XCTAssertEqual(sut.mode, .link)
+        XCTAssertEqual(sut.linkText, "3")
+    }
+
+    // MARK: - Reopening a saved button
+
+    func testReopensGeneratedWhatsAppLinkAsNumber() {
+        let sut = makeSUT(savedLink: "https://wa.me/393666760704")
+        XCTAssertEqual(sut.mode, .phone)
+        XCTAssertEqual(sut.country?.iso, "IT")
+        XCTAssertEqual(sut.phoneText, "366 676 0704")
+        XCTAssertEqual(sut.outputLink, "https://wa.me/393666760704", "Saving again does not change the link")
+    }
+
+    func testReopensOtherLinksUnchanged() {
+        let sut = makeSUT(savedLink: "https://t.me/razn")
+        XCTAssertEqual(sut.mode, .link)
+        XCTAssertEqual(sut.linkText, "https://t.me/razn")
+        XCTAssertEqual(sut.outputLink, "https://t.me/razn")
+    }
+
+    // MARK: - Clearing
+
+    func testEmptyFieldClearsOnlyAnExistingLink() {
+        let sut = makeSUT()
+        XCTAssertEqual(sut.outputLink, "")
+        XCTAssertFalse(sut.canSave(hasExistingLink: false))
+        XCTAssertTrue(sut.canSave(hasExistingLink: true))
+    }
+
+    func testClearReturnsToPhoneMode() {
+        let sut = makeSUT(savedLink: "https://t.me/razn")
+        sut.clear()
+        XCTAssertEqual(sut.mode, .phone)
+        XCTAssertTrue(sut.isEmpty)
+        XCTAssertEqual(sut.linkText, "")
+    }
+}

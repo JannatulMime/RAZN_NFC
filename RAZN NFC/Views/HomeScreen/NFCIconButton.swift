@@ -50,15 +50,15 @@ struct NFCIconButton: View {
             VStack(spacing: size * (4 / Self.referenceSize)) {
                 Spacer(minLength: 0)
 
-                Image(systemName: icon.type.iconSymbolName)
-                    .font(.system(size: iconFontSize, weight: .regular))
-                    .foregroundStyle(accentColor)
+                ButtonIconView(icon: icon.displayIcon, size: iconFontSize, color: accentColor)
+                    .frame(height: iconFontSize * 1.1)
 
-                Text(icon.type.label)
+                Text(icon.displayLabel)
                     .font(.custom(Constants.Fonts.interRegular, size: labelFontSize))
                     .foregroundStyle(accentColor)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.65)
+                    .padding(.horizontal, 3)
             }
             .padding(.vertical, verticalPadding)
             .frame(width: size, height: size)
@@ -90,7 +90,8 @@ struct NFCIconButton: View {
             perform: triggerLongPress
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(icon.type.label)
+        .accessibilityLabel(icon.displayLabel)
+        .animation(.easeInOut(duration: 0.2), value: icon.displayLabel)
         .accessibilityHint("Tap to autofill, double tap to open in browser, press and hold to edit")
     }
 

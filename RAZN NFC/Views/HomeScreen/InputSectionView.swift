@@ -143,26 +143,12 @@ struct InputSectionView: View {
         }
     }
 
-    /// Mirrors `NFCViewModel.normalizeURLInput` so validation matches write behavior.
     private func normalizedWebLinkInput(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        let lowercased = trimmed.lowercased()
-        if lowercased.hasPrefix("http://") ||
-            lowercased.hasPrefix("https://") ||
-            lowercased.hasPrefix("www.") {
-            return trimmed
-        }
-        return "https://\(trimmed)"
+        LinkNormalizer.normalize(raw)
     }
 
     private func isValidWebURLInput(_ raw: String) -> Bool {
-        let n = normalizedWebLinkInput(raw)
-        guard !n.isEmpty else { return false }
-        guard let url = URL(string: n) else { return false }
-        guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return false }
-        guard let host = url.host, !host.isEmpty else { return false }
-        return true
+        LinkNormalizer.isValidWebURL(raw)
     }
 }
 

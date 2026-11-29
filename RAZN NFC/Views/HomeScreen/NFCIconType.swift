@@ -5,6 +5,9 @@
 
 import SwiftUI
 
+/// Quick-button categories. Raw values are persistence keys (`nfc_link_<rawValue>`),
+/// so they must not change: `.custom` is shown as "Media", `.link` as "Other".
+/// Names are only a guide — every button accepts any link.
 enum NFCIconType: String, CaseIterable, Identifiable, Codable {
     case social
     case chat
@@ -28,10 +31,10 @@ enum NFCIconType: String, CaseIterable, Identifiable, Codable {
         case .chat: return "Message"
         case .business: return "Business"
         case .review: return "Review"
-        case .custom: return "Custom"
+        case .custom: return "Media"
         case .pay: return "Pay"
         case .website: return "Website"
-        case .link: return "Custom"
+        case .link: return "Other"
         }
     }
 
@@ -58,7 +61,9 @@ enum NFCIconType: String, CaseIterable, Identifiable, Codable {
             return "linkedin"
         case .review:
             return "telegram"
-        case .custom, .link:
+        case .custom:
+            return nil
+        case .link:
             return "link_icon"
         case .pay:
             return "paypal"
@@ -68,6 +73,9 @@ enum NFCIconType: String, CaseIterable, Identifiable, Codable {
     }
     
     
+    /// Default (generic) icon shown while no recognized link is saved.
+    var defaultIcon: ButtonIcon { .symbol(iconSymbolName) }
+
     var iconSymbolName: String {
         switch self {
         case .social:
@@ -79,7 +87,7 @@ enum NFCIconType: String, CaseIterable, Identifiable, Codable {
         case .review:
             return "star"
         case .custom:
-            return "link"
+            return "play.circle"
         case .pay:
             return "creditcard"
         case .website:
@@ -95,7 +103,7 @@ struct NFCIconType_Previews: PreviewProvider {
         VStack(spacing: 12) {
             ForEach(NFCIconType.allCases) { type in
                 HStack {
-                    Image(type.iconAssetName!)
+                    Image(systemName: type.iconSymbolName)
                     Text(type.label)
                     Spacer()
                 }

@@ -351,7 +351,9 @@ class NFCReader: NSObject, ObservableObject, NFCNDEFReaderSessionDelegate, NFCTa
 
         // Add https:// if the user passed "example.com"
         let normalized: String = {
-            if trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://") {
+            if LinkNormalizer.explicitScheme(of: trimmed) != nil {
+                return trimmed
+            } else if trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://") {
                 return trimmed
             } else if trimmed.contains(".") { // very light heuristic
                 return "https://\(trimmed)"
@@ -361,9 +363,15 @@ class NFCReader: NSObject, ObservableObject, NFCNDEFReaderSessionDelegate, NFCTa
         }()
 
         guard let url = URL(string: normalized),
-              let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http"
+              let scheme = url.scheme?.lowercased()
         else {
+            return nil
+        }
+
+        // App links such as `whatsapp://`, `tg://`, `sgnl://`, `mailto:` or `tel:` are kept
+        // as URI records too, so a pasted link is written exactly as saved.
+        let isWeb = scheme == "https" || scheme == "http"
+        guard isWeb || LinkNormalizer.explicitScheme(of: normalized) != nil else {
             return nil
         }
 
