@@ -52,36 +52,40 @@ struct InputSectionView: View {
                             .foregroundColor(Color.black.opacity(0.85))
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(0)
 
-                if showTrailingOverlayClear, !text.isEmpty {
+                if showTrailingOverlayClear, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Button(action: { onClear?() }) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 16, height: 16)
-                            .background(Color.black.opacity(0.95))
-                            .clipShape(Circle())
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.black.opacity(0.55))
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .fixedSize()
+                    .layoutPriority(1)
+                    .accessibilityLabel("Clear")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if showMiddleClearButton, !text.isEmpty {
+            if showMiddleClearButton, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button(action: { onClear?() }) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 12, height: 12)
-                        .background(Color.black.opacity(0.85))
-                        .clipShape(Circle())
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.black.opacity(0.55))
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
+                .accessibilityLabel("Clear")
             }
 
             Rectangle()
