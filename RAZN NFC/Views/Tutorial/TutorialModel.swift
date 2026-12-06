@@ -36,7 +36,7 @@ enum TutorialContent {
                      title: "Tap · Double tap",
                      message: "Tap to recall the link. Double tap to open it."),
         TutorialStep(id: 3, target: .messagesButton,
-                     title: "Messages",
+                     title: "Phone",
                      message: "Enter a phone number — we create the WhatsApp link."),
         TutorialStep(id: 4, target: .buttonGrid,
                      title: "Any link, any button",

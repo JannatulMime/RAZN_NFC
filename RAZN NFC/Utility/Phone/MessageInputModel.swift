@@ -5,8 +5,8 @@
 //  State + rules for the smart field inside the Messages button sheet.
 //
 //  • Phone mode (default): [🇮🇹 +39] [366 676 0704] with a numeric keyboard.
-//    The number is cleaned, formatted and validated for the selected country and
-//    saved as a WhatsApp link: +393666760704 → https://wa.me/393666760704
+//    The number is cleaned and formatted for the selected country (no validity
+//    check) and saved as a dial link: +393666760704 → tel:+393666760704
 //  • Link mode: anything that looks like a URL (WhatsApp, Telegram, Signal, any link)
 //    is saved exactly as entered — no country selector, no changes.
 //
@@ -52,7 +52,7 @@ final class MessageInputModel: ObservableObject {
         self.defaults = defaults
 
         let trimmed = savedLink?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let parsed = service.parseGeneratedWhatsAppLink(trimmed) {
+        if let parsed = service.parseGeneratedPhoneLink(trimmed) {
             // A number this app saved before → reopen as country + number.
             mode = .phone
             country = parsed.country
@@ -87,15 +87,9 @@ final class MessageInputModel: ObservableObject {
         return ParsedPhoneNumber(country: country, nationalNumber: nationalNumber)
     }
 
-    var isPhoneValid: Bool {
-        guard let parsedNumber else { return false }
-        return service.isValid(parsedNumber)
-    }
-
-    /// `+393666760704` when the number is valid.
+    /// `+393666760704` for any entered number. Numbers are not validated.
     var e164: String? {
-        guard isPhoneValid, let parsedNumber else { return nil }
-        return parsedNumber.e164
+        parsedNumber?.e164
     }
 
     /// True when nothing has been entered in the active mode.
@@ -113,28 +107,16 @@ final class MessageInputModel: ObservableObject {
         case .phone:
             if isEmpty { return "" }
             guard let e164 else { return nil }
-            return PhoneNumberService.whatsAppLink(e164: e164)
+            return PhoneNumberService.telLink(e164: e164)
         case .link:
             return linkText.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 
-    /// Save is allowed for a valid number / any link, or for clearing an existing saved link.
+    /// Save is allowed for any number / any link, or for clearing an existing saved link.
     func canSave(hasExistingLink: Bool) -> Bool {
         guard let output = outputLink else { return false }
         return output.isEmpty ? hasExistingLink : true
-    }
-
-    /// Short status line under the field. Nil = show nothing.
-    var statusText: String? {
-        switch mode {
-        case .link:
-            return nil
-        case .phone:
-            if isEmpty { return nil }
-            if let e164 { return "WhatsApp · \(e164)" }
-            return "Invalid number"
-        }
     }
 
     var phonePlaceholder: String {
@@ -228,16 +210,6 @@ final class MessageInputModel: ObservableObject {
         let digits = PhoneNumberService.digits(in: phoneText)
         let national = service.resolveNationalNumber(digits, country: newCountry, allowDialCodeStrip: true)
         applyNational(national)
-    }
-
-    /// Manual switch between number and link entry.
-    func toggleMode() {
-        switch mode {
-        case .phone:
-            mode = .link
-        case .link:
-            mode = .phone
-        }
     }
 
     /// Clear button: empties the field and goes back to the default (phone) mode.

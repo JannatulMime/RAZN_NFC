@@ -2,11 +2,10 @@
 //  MessageSmartInputView.swift
 //  RAZN NFC
 //
-//  Smart field for the Messages button:
+//  Smart field for the Phone button:
 //    phone mode → [🇮🇹 +39 ▾ | 366 676 0704 | ✕ | 📋]   (numeric keyboard)
 //    link mode  → [🔗 | https://t.me/razn          | ✕ | 📋 Paste]
-//  The mode follows the content (a pasted URL switches to link mode automatically);
-//  the small toggle under the field switches manually.
+//  Phone mode is the default; link mode is only entered when a URL is pasted.
 //
 
 import SwiftUI
@@ -25,47 +24,42 @@ struct MessageSmartInputView: View {
     private let placeholderColor = Color(red: 0.62, green: 0.66, blue: 0.72)
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                leading
+        HStack(spacing: 10) {
+            leading
 
-                fieldView
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            fieldView
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                if !model.isEmpty {
-                    Button(action: {
-                        InteractionFeedback.tap()
-                        model.clear()
-                    }) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 16, height: 16)
-                            .background(Color.black.opacity(0.95))
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear")
+            if !model.isEmpty {
+                Button(action: {
+                    InteractionFeedback.tap()
+                    model.clear()
+                }) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 16, height: 16)
+                        .background(Color.black.opacity(0.95))
+                        .clipShape(Circle())
                 }
-
-                Rectangle()
-                    .fill(Color.black.opacity(0.12))
-                    .frame(width: 1, height: 22)
-
-                pasteButton
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(Color.black.opacity(0.06), lineWidth: 1)
-            )
 
-            statusRow
-                .padding(.horizontal, 10)
+            Rectangle()
+                .fill(Color.black.opacity(0.12))
+                .frame(width: 1, height: 22)
+
+            pasteButton
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Color.black.opacity(0.06), lineWidth: 1)
+        )
         .animation(.easeInOut(duration: 0.18), value: model.mode)
         .sheet(isPresented: $showCountryPicker) {
             CountryPickerView(service: model.service, selected: model.country) { country in
@@ -183,40 +177,6 @@ struct MessageSmartInputView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Paste")
     }
-
-    private var statusRow: some View {
-        HStack(spacing: 6) {
-            if let status = model.statusText {
-                Image(systemName: model.isPhoneValid ? "checkmark.circle.fill" : "exclamationmark.circle")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(model.isPhoneValid ? Color.brandBlue : Color.white.opacity(0.55))
-                Text(status)
-                    .font(.custom(Constants.Fonts.interRegular, size: 12))
-                    .foregroundStyle(.white.opacity(model.isPhoneValid ? 0.85 : 0.55))
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
-
-            Button(action: {
-                InteractionFeedback.tap()
-                model.toggleMode()
-            }) {
-                HStack(spacing: 4) {
-                    Image(systemName: model.mode == .phone ? "link" : "phone")
-                    Text(model.mode == .phone ? "Link" : "Number")
-                }
-                .font(.custom(Constants.Fonts.interRegular, size: 12))
-                .foregroundStyle(.white.opacity(0.7))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(Color.white.opacity(0.10)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.mode == .phone ? "Enter a link instead" : "Enter a phone number instead")
-        }
-        .frame(height: 24)
-    }
 }
 
 // MARK: - Country picker
@@ -326,7 +286,7 @@ struct MessageSmartInputView_Previews: PreviewProvider {
     static var previews: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            MessageSmartInputView(model: MessageInputModel(savedLink: "https://wa.me/393666760704"))
+            MessageSmartInputView(model: MessageInputModel(savedLink: "tel:+393666760704"))
                 .padding()
         }
     }

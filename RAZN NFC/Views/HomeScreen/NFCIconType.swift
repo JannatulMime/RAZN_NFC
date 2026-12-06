@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// Quick-button categories. Raw values are persistence keys (`nfc_link_<rawValue>`),
-/// so they must not change: `.custom` is shown as "Media", `.link` as "Other".
+/// so they must not change: `.chat` is shown as "Phone", `.custom` as "Media", `.link` as "Other".
 /// Names are only a guide — every button accepts any link.
 enum NFCIconType: String, CaseIterable, Identifiable, Codable {
     case social
@@ -28,7 +28,7 @@ enum NFCIconType: String, CaseIterable, Identifiable, Codable {
     var label: String {
         switch self {
         case .social: return "Social"
-        case .chat: return "Message"
+        case .chat: return "Phone"
         case .business: return "Business"
         case .review: return "Review"
         case .custom: return "Media"
@@ -76,12 +76,16 @@ enum NFCIconType: String, CaseIterable, Identifiable, Codable {
     /// Default (generic) icon shown while no recognized link is saved.
     var defaultIcon: ButtonIcon { .symbol(iconSymbolName) }
 
+    /// Phone-type buttons always keep their category icon/name and never switch
+    /// to a detected service's branding (e.g. WhatsApp).
+    var keepsFixedBranding: Bool { self == .chat }
+
     var iconSymbolName: String {
         switch self {
         case .social:
             return "hand.thumbsup"
         case .chat:
-            return "message"
+            return "phone.fill"
         case .business:
             return "briefcase"
         case .review:

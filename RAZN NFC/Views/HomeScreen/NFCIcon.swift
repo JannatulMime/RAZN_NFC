@@ -23,8 +23,10 @@ struct NFCIcon: Identifiable, Equatable {
     }
 
     /// Service recognized from the saved link (Instagram, WhatsApp …), nil if none/unknown.
+    /// Phone-type buttons never brand, so this is always nil for them.
     var detectedService: LinkService? {
-        hasLink ? ServiceDetector.detect(savedLink) : nil
+        guard hasLink, !type.keepsFixedBranding else { return nil }
+        return ServiceDetector.detect(savedLink)
     }
 
     /// Name shown under the button: the service name for recognized links

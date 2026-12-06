@@ -194,6 +194,7 @@ final class NFCLinkDisplayFormatterTests: XCTestCase {
     }
 
     func testEmptyAndUnparseableReturnOriginal() {
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "tel:+393666760704"), "+393666760704")
         XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: ""), "")
         XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "   "), "")
         XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "not a url"), "not a url")

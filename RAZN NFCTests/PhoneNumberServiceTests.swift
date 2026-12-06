@@ -204,6 +204,14 @@ final class PhoneNumberServiceTests: XCTestCase {
         XCTAssertNil(service.parseGeneratedWhatsAppLink(nil))
     }
 
+    func testTelLinkRoundTrip() {
+        XCTAssertEqual(PhoneNumberService.telLink(e164: "+393666760704"), "tel:+393666760704")
+        XCTAssertEqual(service.parseGeneratedPhoneLink("tel:+393666760704")?.e164, "+393666760704")
+        XCTAssertEqual(service.parseGeneratedPhoneLink("https://wa.me/393666760704")?.e164, "+393666760704", "Legacy links still reopen")
+        XCTAssertNil(service.parseGeneratedPhoneLink("tel:3666760704"))
+        XCTAssertNil(service.parseGeneratedPhoneLink("https://t.me/razn"))
+    }
+
     // MARK: - Default country
 
     func testDefaultCountryPrefersLastPickedThenRegion() {

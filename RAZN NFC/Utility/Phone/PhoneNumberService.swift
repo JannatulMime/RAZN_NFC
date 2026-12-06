@@ -425,6 +425,30 @@ final class PhoneNumberService {
         return format(example, for: country)
     }
 
+    // MARK: - Phone (tel:)
+
+    static let telBase = "tel:"
+
+    /// `+393666760704` → `tel:+393666760704` (opens the dialer when the tag is tapped).
+    static func telLink(e164: String) -> String {
+        telBase + "+" + digits(in: e164)
+    }
+
+    /// Reads back a number this app saved for the Phone button so the sheet can reopen it
+    /// as country + number: `tel:+<digits>`, or a legacy `https://wa.me/<digits>` saved by
+    /// older versions. Numbers are not validated. Any other link returns nil.
+    func parseGeneratedPhoneLink(_ link: String?) -> ParsedPhoneNumber? {
+        guard let link = link?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        if link.lowercased().hasPrefix(Self.telBase) {
+            var rest = String(link.dropFirst(Self.telBase.count))
+            guard rest.hasPrefix("+") else { return nil }
+            rest.removeFirst()
+            guard !rest.isEmpty, rest.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+            return parseInternational("+" + rest)
+        }
+        return parseGeneratedWhatsAppLink(link)
+    }
+
     // MARK: - WhatsApp
 
     static let whatsAppBase = "https://wa.me/"

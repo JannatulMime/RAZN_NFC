@@ -18,6 +18,11 @@ enum NFCLinkDisplayFormatter {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return trimmed }
 
+        // `tel:+393666760704` → `+393666760704`
+        if trimmed.lowercased().hasPrefix("tel:") {
+            return truncateMiddle(String(trimmed.dropFirst(4)), maxLength: maxLength)
+        }
+
         guard let url = URL(string: normalizedForParsing(trimmed)),
               let host = url.host?.lowercased(),
               !host.isEmpty else {

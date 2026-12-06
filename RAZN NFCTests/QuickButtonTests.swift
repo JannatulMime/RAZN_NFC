@@ -79,9 +79,17 @@ final class QuickButtonTests: XCTestCase {
 
     func testIconOnlyModeKeepsCategoryName() {
         ServiceBranding.mode = .iconOnly
-        let icon = NFCIcon(type: .chat, savedLink: "https://wa.me/393666760704")
-        XCTAssertEqual(icon.displayLabel, "Message")
+        let icon = NFCIcon(type: .social, savedLink: "https://wa.me/393666760704")
+        XCTAssertEqual(icon.displayLabel, "Social")
         XCTAssertEqual(icon.displayIcon, .asset("brand_whatsapp"))
+    }
+
+    func testPhoneButtonAlwaysKeepsDialerIconAndName() {
+        for link in [nil, "https://wa.me/393666760704", "https://t.me/razn", "https://razn.it"] {
+            let icon = NFCIcon(type: .chat, savedLink: link)
+            XCTAssertEqual(icon.displayLabel, "Phone")
+            XCTAssertEqual(icon.displayIcon, .symbol("phone.fill"))
+        }
     }
 
     func testRemovingLinkRestoresDefaults() {

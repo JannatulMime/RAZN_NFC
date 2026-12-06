@@ -40,7 +40,7 @@ final class NFCViewModelSaveTests: XCTestCase {
         XCTAssertNil(vm.messageInput, "Other buttons keep the plain link field")
     }
 
-    func testSavingPhoneNumberStoresWhatsAppLinkAndBrandsButton() {
+    func testSavingPhoneNumberStoresTelLinkAndKeepsPhoneButton() {
         let vm = NFCViewModel(defaults: defaults)
         vm.longPress(icon: icon(vm, .chat))
         XCTAssertFalse(vm.isSheetSaveEnabled)
@@ -49,19 +49,19 @@ final class NFCViewModelSaveTests: XCTestCase {
         XCTAssertTrue(vm.isSheetSaveEnabled)
         vm.saveLink()
 
-        XCTAssertEqual(defaults.string(forKey: "nfc_link_chat"), "https://wa.me/393666760704")
+        XCTAssertEqual(defaults.string(forKey: "nfc_link_chat"), "tel:+393666760704")
         let saved = icon(vm, .chat)
-        XCTAssertEqual(saved.displayLabel, "WhatsApp")
-        XCTAssertEqual(saved.displayIcon, .asset("brand_whatsapp"))
+        XCTAssertEqual(saved.displayLabel, "Phone", "Phone button never re-brands")
+        XCTAssertEqual(saved.displayIcon, .symbol("phone.fill"))
     }
 
-    func testInvalidPhoneNumberIsNotSaved() {
+    func testShortPhoneNumberIsSavedWithoutValidation() {
         let vm = NFCViewModel(defaults: defaults)
         vm.longPress(icon: icon(vm, .chat))
         vm.messageInput?.updatePhoneText("12")
-        XCTAssertFalse(vm.isSheetSaveEnabled)
+        XCTAssertTrue(vm.isSheetSaveEnabled)
         vm.saveLink()
-        XCTAssertNil(defaults.string(forKey: "nfc_link_chat"))
+        XCTAssertNotNil(defaults.string(forKey: "nfc_link_chat"))
     }
 
     func testPastedTelegramLinkInMessagesIsSavedUnchanged() {
@@ -71,7 +71,7 @@ final class NFCViewModelSaveTests: XCTestCase {
         vm.saveLink()
 
         XCTAssertEqual(defaults.string(forKey: "nfc_link_chat"), "https://t.me/razn")
-        XCTAssertEqual(icon(vm, .chat).displayLabel, "Telegram")
+        XCTAssertEqual(icon(vm, .chat).displayLabel, "Phone")
     }
 
     func testSavingLinkInRegularButtonBrandsIt() {

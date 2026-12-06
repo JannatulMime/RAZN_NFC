@@ -42,7 +42,7 @@ struct EditLinkSheet: View {
 
     /// Sheet height for the given button.
     static func height(for icon: NFCIcon) -> CGFloat {
-        icon.type == .chat ? 396 : 360
+        360
     }
 }
 
@@ -79,6 +79,17 @@ private struct EditLinkSheetLayout<Field: View>: View {
         return NFCIcon(id: icon.id, type: icon.type, savedLink: link.isEmpty ? nil : link)
     }
 
+    /// Phone button shows the saved number (`+39 366 676 0704`), never the WhatsApp link.
+    private var savedLinkLabel: String {
+        guard icon.hasLink, let saved = icon.savedLink else {
+            return icon.type == .chat ? "No number saved" : "No link saved"
+        }
+        if icon.type == .chat, let parsed = PhoneNumberService.shared.parseGeneratedPhoneLink(saved) {
+            return PhoneNumberService.shared.internationalFormat(parsed)
+        }
+        return NFCLinkDisplayFormatter.displayLabel(for: saved)
+    }
+
     var body: some View {
         VStack(spacing: 18) {
             Capsule()
@@ -92,9 +103,7 @@ private struct EditLinkSheetLayout<Field: View>: View {
                 .font(.custom(Constants.Fonts.interRegular, size: 26))
                 .foregroundStyle(.white)
 
-            Text(icon.hasLink
-                 ? NFCLinkDisplayFormatter.displayLabel(for: icon.savedLink ?? "")
-                 : "No link saved")
+            Text(savedLinkLabel)
                 .font(.custom(Constants.Fonts.interRegular, size: 14))
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
