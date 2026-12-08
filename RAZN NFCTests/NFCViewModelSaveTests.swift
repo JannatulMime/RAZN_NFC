@@ -31,28 +31,29 @@ final class NFCViewModelSaveTests: XCTestCase {
         vm.icons.first { $0.type == type }!
     }
 
-    func testMessagesButtonUsesSmartField() {
+    func testEverySlotUsesSmartField() {
         let vm = NFCViewModel(defaults: defaults)
-        vm.longPress(icon: icon(vm, .chat))
-        XCTAssertNotNil(vm.messageInput)
-
-        vm.longPress(icon: icon(vm, .social))
-        XCTAssertNil(vm.messageInput, "Other buttons keep the plain link field")
+        for type in NFCIconType.allCases {
+            vm.longPress(icon: icon(vm, type))
+            XCTAssertNotNil(vm.messageInput, "\(type)")
+            XCTAssertEqual(vm.messageInput?.mode, .link, "Starts neutral")
+        }
     }
 
-    func testSavingPhoneNumberStoresTelLinkAndKeepsPhoneButton() {
+    func testSavingPhoneNumberStoresWhatsAppLinkAndBrandsSlot() {
         let vm = NFCViewModel(defaults: defaults)
-        vm.longPress(icon: icon(vm, .chat))
+        vm.longPress(icon: icon(vm, .social))
         XCTAssertFalse(vm.isSheetSaveEnabled)
 
+        vm.messageInput?.updateLinkText("3")
         vm.messageInput?.updatePhoneText("366 676 0704")
         XCTAssertTrue(vm.isSheetSaveEnabled)
         vm.saveLink()
 
-        XCTAssertEqual(defaults.string(forKey: "nfc_link_chat"), "tel:+393666760704")
-        let saved = icon(vm, .chat)
-        XCTAssertEqual(saved.displayLabel, "Phone", "Phone button never re-brands")
-        XCTAssertEqual(saved.displayIcon, .symbol("phone.fill"))
+        XCTAssertEqual(defaults.string(forKey: "nfc_link_social"), "https://wa.me/393666760704")
+        let saved = icon(vm, .social)
+        XCTAssertEqual(saved.displayLabel, "WhatsApp")
+        XCTAssertEqual(saved.displayIcon, .asset("brand_whatsapp"))
     }
 
     func testShortPhoneNumberIsSavedWithoutValidation() {
@@ -64,38 +65,54 @@ final class NFCViewModelSaveTests: XCTestCase {
         XCTAssertNotNil(defaults.string(forKey: "nfc_link_chat"))
     }
 
-    func testPastedTelegramLinkInMessagesIsSavedUnchanged() {
+    func testSavedTelLinksAreMigratedToWhatsAppOnce() {
+        defaults.set("tel:+393666760704", forKey: "nfc_link_chat")
+        defaults.set("https://t.me/razn", forKey: "nfc_link_review")
+        let vm = NFCViewModel(defaults: defaults)
+
+        XCTAssertEqual(defaults.string(forKey: "nfc_link_chat"), "https://wa.me/393666760704")
+        XCTAssertEqual(defaults.string(forKey: "nfc_link_review"), "https://t.me/razn")
+        XCTAssertEqual(icon(vm, .chat).displayLabel, "WhatsApp")
+
+        // Later tel: links (the one-time pass is over) are not touched.
+        defaults.set("tel:+393666760704", forKey: "nfc_link_pay")
+        _ = NFCViewModel(defaults: defaults)
+        XCTAssertEqual(defaults.string(forKey: "nfc_link_pay"), "tel:+393666760704")
+    }
+
+    func testPastedTelegramLinkIsSavedUnchanged() {
         let vm = NFCViewModel(defaults: defaults)
         vm.longPress(icon: icon(vm, .chat))
         vm.messageInput?.paste("https://t.me/razn")
         vm.saveLink()
 
         XCTAssertEqual(defaults.string(forKey: "nfc_link_chat"), "https://t.me/razn")
-        XCTAssertEqual(icon(vm, .chat).displayLabel, "Phone")
+        XCTAssertEqual(icon(vm, .chat).displayLabel, "Telegram")
     }
 
     func testSavingLinkInRegularButtonBrandsIt() {
         let vm = NFCViewModel(defaults: defaults)
         vm.longPress(icon: icon(vm, .social))
-        vm.sheetInputText = "https://www.instagram.com/razn.it"
+        vm.messageInput?.paste("https://www.instagram.com/razn.it")
         vm.saveLink()
 
         XCTAssertEqual(defaults.string(forKey: "nfc_link_social"), "https://www.instagram.com/razn.it")
         XCTAssertEqual(icon(vm, .social).displayLabel, "Instagram")
     }
 
-    func testClearingLinkRestoresGenericButton() {
+    func testClearingLinkEmptiesTheSlot() {
         defaults.set("https://open.spotify.com/artist/1", forKey: "nfc_link_custom")
         let vm = NFCViewModel(defaults: defaults)
         XCTAssertEqual(icon(vm, .custom).displayLabel, "Spotify", "Existing saved links are branded on launch")
 
         vm.longPress(icon: icon(vm, .custom))
-        vm.sheetInputText = ""
+        vm.messageInput?.clear()
         XCTAssertTrue(vm.isSheetSaveEnabled)
         vm.saveLink()
 
         XCTAssertNil(defaults.string(forKey: "nfc_link_custom"))
-        XCTAssertEqual(icon(vm, .custom).displayLabel, "Media")
+        XCTAssertEqual(icon(vm, .custom).displayLabel, "")
+        XCTAssertFalse(icon(vm, .custom).hasLink)
     }
 
     func testTapRecallsAppSchemeLinkWithoutBreakingIt() {

@@ -23,24 +23,49 @@ struct NFCIcon: Identifiable, Equatable {
     }
 
     /// Service recognized from the saved link (Instagram, WhatsApp …), nil if none/unknown.
-    /// Phone-type buttons never brand, so this is always nil for them.
     var detectedService: LinkService? {
-        guard hasLink, !type.keepsFixedBranding else { return nil }
+        guard hasLink else { return nil }
         return ServiceDetector.detect(savedLink)
     }
 
-    /// Name shown under the button: the service name for recognized links
-    /// (when `ServiceBranding.mode == .iconAndName`), otherwise the category name.
+    /// Name shown under the button. Empty for an empty slot (it only shows "+"),
+    /// the service name for recognized links, otherwise the link's domain.
     var displayLabel: String {
-        guard let service = detectedService, ServiceBranding.mode == .iconAndName else {
-            return type.label
+        guard hasLink else { return "" }
+        if let service = detectedService {
+            return ServiceBranding.mode == .iconAndName ? service.name : ""
         }
-        return service.name
+        return Self.domainLabel(for: savedLink)
     }
 
-    /// Icon shown on the button: the service icon for recognized links, otherwise the category icon.
+    /// Icon shown on the button: "+" when empty, the service icon for recognized links,
+    /// otherwise a generic link icon.
     var displayIcon: ButtonIcon {
-        detectedService?.icon ?? type.defaultIcon
+        guard hasLink else { return .symbol("plus") }
+        return detectedService?.icon ?? .symbol("link")
+    }
+
+    /// Spoken name of the button.
+    var accessibilityName: String {
+        guard hasLink else { return "Empty slot, add a link" }
+        let label = displayLabel
+        return label.isEmpty ? "Link" : label
+    }
+
+    /// Short name for analytics events.
+    var analyticsCategory: String {
+        detectedService?.name ?? "Link"
+    }
+
+    /// `https://www.mysite.com/a/b` → `mysite.com`. Falls back to the trimmed text.
+    static func domainLabel(for link: String?) -> String {
+        let trimmed = link?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let normalized = LinkNormalizer.normalize(trimmed)
+        if var host = URLComponents(string: normalized)?.host?.lowercased(), !host.isEmpty {
+            if host.hasPrefix("www.") { host.removeFirst(4) }
+            return host
+        }
+        return trimmed
     }
 }
 

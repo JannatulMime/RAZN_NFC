@@ -38,6 +38,28 @@ struct NFCIconButton: View {
         (hasLink && isTapPressed) || (!hasLink && isLongPressHeld)
     }
 
+    @ViewBuilder
+    private var content: some View {
+        if icon.hasLink {
+            filledContent
+        } else {
+            // Empty slot: only a "+", so it is clear the space is free.
+            ButtonIconView(icon: .symbol("plus"), size: iconFontSize * 1.15, color: Color.black.opacity(0.35))
+        }
+    }
+
+    @ViewBuilder
+    private var filledContent: some View {
+        ButtonIconView(icon: icon.displayIcon, size: iconFontSize, color: accentColor)
+            .frame(height: iconFontSize * 1.1)
+        Text(icon.displayLabel)
+            .font(.custom(Constants.Fonts.interRegular, size: labelFontSize))
+            .foregroundStyle(accentColor)
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+            .padding(.horizontal, 3)
+    }
+
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -49,16 +71,10 @@ struct NFCIconButton: View {
 
             VStack(spacing: size * (4 / Self.referenceSize)) {
                 Spacer(minLength: 0)
-
-                ButtonIconView(icon: icon.displayIcon, size: iconFontSize, color: accentColor)
-                    .frame(height: iconFontSize * 1.1)
-
-                Text(icon.displayLabel)
-                    .font(.custom(Constants.Fonts.interRegular, size: labelFontSize))
-                    .foregroundStyle(accentColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                    .padding(.horizontal, 3)
+                content
+                if !icon.hasLink {
+                    Spacer(minLength: 0)
+                }
             }
             .padding(.vertical, verticalPadding)
             .frame(width: size, height: size)
@@ -90,7 +106,7 @@ struct NFCIconButton: View {
             perform: triggerLongPress
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(icon.displayLabel)
+        .accessibilityLabel(icon.accessibilityName)
         .animation(.easeInOut(duration: 0.2), value: icon.displayLabel)
         .accessibilityHint("Tap to autofill, double tap to open in browser, press and hold to edit")
     }

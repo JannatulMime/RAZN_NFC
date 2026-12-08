@@ -10,7 +10,7 @@ struct EditLinkSheet: View {
     let icon: NFCIcon
     @Binding var inputText: String
     let isSaveEnabled: Bool
-    /// Set for the Messages button: shows the smart phone / link field instead of the plain one.
+    /// Smart field (neutral → phone number on the first digit). Set for every slot.
     var messageInput: MessageInputModel? = nil
     let onSave: () -> Void
 
@@ -79,14 +79,8 @@ private struct EditLinkSheetLayout<Field: View>: View {
         return NFCIcon(id: icon.id, type: icon.type, savedLink: link.isEmpty ? nil : link)
     }
 
-    /// Phone button shows the saved number (`+39 366 676 0704`), never the WhatsApp link.
     private var savedLinkLabel: String {
-        guard icon.hasLink, let saved = icon.savedLink else {
-            return icon.type == .chat ? "No number saved" : "No link saved"
-        }
-        if icon.type == .chat, let parsed = PhoneNumberService.shared.parseGeneratedPhoneLink(saved) {
-            return PhoneNumberService.shared.internationalFormat(parsed)
-        }
+        guard icon.hasLink, let saved = icon.savedLink else { return "Nothing saved yet" }
         return NFCLinkDisplayFormatter.displayLabel(for: saved)
     }
 
@@ -99,7 +93,7 @@ private struct EditLinkSheetLayout<Field: View>: View {
 
             ButtonPreview(icon: preview)
 
-            Text("Edit \(icon.type.label)")
+            Text(icon.hasLink ? "Edit link" : "Add a link")
                 .font(.custom(Constants.Fonts.interRegular, size: 26))
                 .foregroundStyle(.white)
 
@@ -161,21 +155,26 @@ private struct ButtonPreview: View {
 
             VStack(spacing: 4) {
                 Spacer(minLength: 0)
-                ButtonIconView(icon: icon.displayIcon, size: 28, color: .black)
-                    .frame(height: 30)
-                Text(icon.displayLabel)
-                    .font(.custom(Constants.Fonts.interRegular, size: 12))
-                    .foregroundStyle(.black)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                    .padding(.horizontal, 4)
+                if icon.hasLink {
+                    ButtonIconView(icon: icon.displayIcon, size: 28, color: .black)
+                        .frame(height: 30)
+                    Text(icon.displayLabel)
+                        .font(.custom(Constants.Fonts.interRegular, size: 12))
+                        .foregroundStyle(.black)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .padding(.horizontal, 4)
+                } else {
+                    ButtonIconView(icon: .symbol("plus"), size: 32, color: Color.black.opacity(0.35))
+                    Spacer(minLength: 0)
+                }
             }
             .padding(.vertical, 9)
         }
         .frame(width: size, height: size)
         .animation(.easeInOut(duration: 0.2), value: icon.displayLabel)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Preview: \(icon.displayLabel)")
+        .accessibilityLabel("Preview: \(icon.accessibilityName)")
     }
 }
 

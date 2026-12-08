@@ -2,10 +2,10 @@
 //  MessageSmartInputView.swift
 //  RAZN NFC
 //
-//  Smart field for the Phone button:
+//  Smart field used by every slot:
+//    link mode  → [🔗 | Paste your link             | ✕ | 📋 Paste]   (neutral, default)
 //    phone mode → [🇮🇹 +39 ▾ | 366 676 0704 | ✕ | 📋]   (numeric keyboard)
-//    link mode  → [🔗 | https://t.me/razn          | ✕ | 📋 Paste]
-//  Phone mode is the default; link mode is only entered when a URL is pasted.
+//  Link mode is the default; phone mode starts on the first digit typed or pasted.
 //
 
 import SwiftUI
@@ -136,11 +136,11 @@ struct MessageSmartInputView: View {
                     get: { model.linkText },
                     set: { model.updateLinkText($0) }
                 ),
-                prompt: Text("Paste your link")
+                prompt: Text("Link or phone number")
                     .foregroundColor(placeholderColor)
                     .font(.custom(Constants.Fonts.interRegular, size: 13))
             )
-            .keyboardType(.URL)
+            .keyboardType(.default)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled(true)
             .foregroundColor(Color.black.opacity(0.85))

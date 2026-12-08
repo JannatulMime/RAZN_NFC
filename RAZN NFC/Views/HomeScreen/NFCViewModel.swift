@@ -32,6 +32,7 @@ final class NFCViewModel: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        Self.migrateTelLinksToWhatsApp(defaults: defaults)
         icons = NFCIconType.displayOrder.map { type in
             let saved = defaults.string(forKey: NFCViewModel.storageKey(for: type))
             return NFCIcon(type: type, savedLink: saved)
@@ -39,6 +40,23 @@ final class NFCViewModel: ObservableObject {
         bindNFCAlerts()
         bindWriteAlerts()
         bindSelectionToInput()
+    }
+
+    static let telMigrationDefaultsKey = "razn.migration.telToWhatsApp.v1"
+
+    /// One-time: a `tel:+…` link saved by an older version becomes the WhatsApp chat link
+    /// `https://wa.me/<digits>`. Anything that is not a clean `tel:+<digits>` is left alone.
+    static func migrateTelLinksToWhatsApp(defaults: UserDefaults, service: PhoneNumberService = .shared) {
+        guard !defaults.bool(forKey: telMigrationDefaultsKey) else { return }
+        for type in NFCIconType.allCases {
+            let key = storageKey(for: type)
+            guard let saved = defaults.string(forKey: key)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  saved.lowercased().hasPrefix(PhoneNumberService.telBase),
+                  let parsed = service.parseGeneratedPhoneLink(saved)
+            else { continue }
+            defaults.set(service.whatsAppLink(for: parsed), forKey: key)
+        }
+        defaults.set(true, forKey: telMigrationDefaultsKey)
     }
 
     var byteCount: Int {
@@ -68,7 +86,7 @@ final class NFCViewModel: ObservableObject {
 
         InteractionFeedback.tap()
         FirebaseAnalyticsManager.shared.track(
-            .selectedQuickButtonCategory(category: latestIcon.type.label)
+            .selectedQuickButtonCategory(category: latestIcon.analyticsCategory)
         )
         let value = latestIcon.savedLink?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let normalized = normalizeURLInput(value)
@@ -92,7 +110,7 @@ final class NFCViewModel: ObservableObject {
             showToast("Unable to open link")
             return
         }
-        let category = latestIcon.type.label
+        let category = latestIcon.analyticsCategory
         UIApplication.shared.open(url) { success in
             guard success else { return }
             FirebaseAnalyticsManager.shared.track(
@@ -104,9 +122,7 @@ final class NFCViewModel: ObservableObject {
     func longPress(icon: NFCIcon) {
         let latestIcon = icons.first(where: { $0.type == icon.type }) ?? icon
         sheetInputText = latestIcon.savedLink ?? ""
-        messageInput = latestIcon.type == .chat
-            ? MessageInputModel(savedLink: latestIcon.savedLink, defaults: defaults)
-            : nil
+        messageInput = MessageInputModel(savedLink: latestIcon.savedLink, defaults: defaults)
         selectedSheet = latestIcon
     }
 

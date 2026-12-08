@@ -4,11 +4,12 @@
 //
 //  State + rules for the smart field inside the Messages button sheet.
 //
-//  • Phone mode (default): [🇮🇹 +39] [366 676 0704] with a numeric keyboard.
-//    The number is cleaned and formatted for the selected country (no validity
-//    check) and saved as a dial link: +393666760704 → tel:+393666760704
-//  • Link mode: anything that looks like a URL (WhatsApp, Telegram, Signal, any link)
-//    is saved exactly as entered — no country selector, no changes.
+//  • Link mode (default, neutral): a plain field with no country selector. Anything that
+//    looks like a URL (Instagram, Telegram, any link) is saved exactly as entered.
+//  • Phone mode: starts as soon as the first digit (or "+") is typed. Shows
+//    [🇮🇹 +39] [366 676 0704] with a numeric keyboard. The number is cleaned and
+//    formatted for the selected country (no validity check) and saved as the direct
+//    WhatsApp chat link: +393666760704 → https://wa.me/393666760704
 //
 
 import Foundation
@@ -64,7 +65,8 @@ final class MessageInputModel: ObservableObject {
             country = service.defaultCountry(defaults: defaults, locale: locale)
             linkText = trimmed
         } else {
-            mode = .phone
+            // Empty slot: neutral field, the country is only used once a number is typed.
+            mode = .link
             country = service.defaultCountry(defaults: defaults, locale: locale)
         }
     }
@@ -107,7 +109,8 @@ final class MessageInputModel: ObservableObject {
         case .phone:
             if isEmpty { return "" }
             guard let e164 else { return nil }
-            return PhoneNumberService.telLink(e164: e164)
+            // The number is only used to build the link that opens the WhatsApp chat.
+            return PhoneNumberService.whatsAppLink(e164: e164)
         case .link:
             return linkText.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -135,11 +138,14 @@ final class MessageInputModel: ObservableObject {
             switchToLink(with: newValue)
             return
         case .empty:
+            // Everything was deleted: back to the neutral field.
             nationalNumber = ""
             phoneText = ""
+            mode = .link
+            linkText = ""
             return
         case .phone:
-            break
+            mode = .phone
         }
 
         var newDigits = PhoneNumberService.digits(in: newValue)
@@ -177,8 +183,9 @@ final class MessageInputModel: ObservableObject {
     /// Called on every edit of the link field. The text is never changed.
     func updateLinkText(_ newValue: String) {
         let kind = Self.classify(newValue)
-        if kind == .phone, newValue.count - linkText.count > 1 {
-            // A phone number was pasted into the link field → switch to phone mode.
+        let startingFresh = linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if kind == .phone, startingFresh || newValue.count - linkText.count > 1 {
+            // First digit typed (or a number pasted) into the neutral field → phone mode.
             mode = .phone
             linkText = ""
             updatePhoneText(newValue)
@@ -212,12 +219,12 @@ final class MessageInputModel: ObservableObject {
         applyNational(national)
     }
 
-    /// Clear button: empties the field and goes back to the default (phone) mode.
+    /// Clear button: empties the field and goes back to the neutral (link) mode.
     func clear() {
         linkText = ""
         phoneText = ""
         nationalNumber = ""
-        mode = .phone
+        mode = .link
     }
 
     // MARK: - Private

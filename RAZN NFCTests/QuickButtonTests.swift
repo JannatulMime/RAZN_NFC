@@ -2,8 +2,7 @@
 //  QuickButtonTests.swift
 //  RAZN NFCTests
 //
-//  Button names/icons: renamed Custom buttons (feature 3) and automatic
-//  service name + icon after saving a link (feature 2).
+//  Neutral "+" slots and automatic service name + icon after saving a link.
 //
 
 import XCTest
@@ -18,14 +17,7 @@ final class QuickButtonTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: - Feature 3: Media / Other
-
-    func testCustomButtonsAreRenamedToMediaAndOther() {
-        XCTAssertEqual(NFCIconType.custom.label, "Media")
-        XCTAssertEqual(NFCIconType.custom.iconSymbolName, "play.circle")
-        XCTAssertEqual(NFCIconType.link.label, "Other")
-        XCTAssertEqual(NFCIconType.link.iconSymbolName, "link")
-    }
+    // MARK: - Neutral slots
 
     /// Storage keys must not change, otherwise users lose links saved in the old "Custom" buttons.
     func testStorageKeysAreUnchanged() {
@@ -38,13 +30,6 @@ final class QuickButtonTests: XCTestCase {
 
     func testGridKeepsEightButtonsInOrder() {
         XCTAssertEqual(NFCIconType.displayOrder, [.social, .chat, .business, .review, .custom, .pay, .website, .link])
-        XCTAssertEqual(Set(NFCIconType.displayOrder.map(\.label)).count, 8, "Every button has a distinct name")
-    }
-
-    func testDefaultSymbolsExist() {
-        for type in NFCIconType.allCases {
-            XCTAssertNotNil(UIImage(systemName: type.iconSymbolName), type.iconSymbolName)
-        }
     }
 
     // MARK: - Feature 2: automatic name + icon
@@ -62,41 +47,43 @@ final class QuickButtonTests: XCTestCase {
         XCTAssertEqual(icon.displayIcon, .asset("brand_spotify"))
     }
 
-    func testUnknownLinkKeepsGenericNameAndIcon() {
-        let icon = NFCIcon(type: .website, savedLink: "https://razn.it")
-        XCTAssertEqual(icon.displayLabel, "Website")
-        XCTAssertEqual(icon.displayIcon, .symbol("globe"))
+    func testUnknownLinkShowsLinkIconAndDomain() {
+        let icon = NFCIcon(type: .website, savedLink: "https://www.razn.it/menu")
+        XCTAssertEqual(icon.displayLabel, "razn.it")
+        XCTAssertEqual(icon.displayIcon, .symbol("link"))
     }
 
-    func testEmptyButtonKeepsGenericNameAndIcon() {
-        let icon = NFCIcon(type: .custom, savedLink: nil)
-        XCTAssertEqual(icon.displayLabel, "Media")
-        XCTAssertEqual(icon.displayIcon, .symbol("play.circle"))
-
+    func testEmptySlotShowsOnlyPlus() {
+        for type in NFCIconType.allCases {
+            let icon = NFCIcon(type: type, savedLink: nil)
+            XCTAssertFalse(icon.hasLink)
+            XCTAssertEqual(icon.displayLabel, "")
+            XCTAssertEqual(icon.displayIcon, .symbol("plus"))
+        }
         let blank = NFCIcon(type: .custom, savedLink: "   ")
-        XCTAssertEqual(blank.displayLabel, "Media")
+        XCTAssertEqual(blank.displayIcon, .symbol("plus"))
     }
 
-    func testIconOnlyModeKeepsCategoryName() {
+    func testIconOnlyModeHidesName() {
         ServiceBranding.mode = .iconOnly
         let icon = NFCIcon(type: .social, savedLink: "https://wa.me/393666760704")
-        XCTAssertEqual(icon.displayLabel, "Social")
+        XCTAssertEqual(icon.displayLabel, "")
         XCTAssertEqual(icon.displayIcon, .asset("brand_whatsapp"))
     }
 
-    func testPhoneButtonAlwaysKeepsDialerIconAndName() {
-        for link in [nil, "https://wa.me/393666760704", "https://t.me/razn", "https://razn.it"] {
-            let icon = NFCIcon(type: .chat, savedLink: link)
-            XCTAssertEqual(icon.displayLabel, "Phone")
-            XCTAssertEqual(icon.displayIcon, .symbol("phone.fill"))
+    func testWhatsAppLinkInAnySlotBrandsAsWhatsApp() {
+        for type in NFCIconType.allCases {
+            let icon = NFCIcon(type: type, savedLink: "https://wa.me/393666760704")
+            XCTAssertEqual(icon.displayLabel, "WhatsApp")
+            XCTAssertEqual(icon.displayIcon, .asset("brand_whatsapp"))
         }
     }
 
-    func testRemovingLinkRestoresDefaults() {
+    func testRemovingLinkRestoresEmptySlot() {
         var icon = NFCIcon(type: .business, savedLink: "https://linkedin.com/in/razn")
         XCTAssertEqual(icon.displayLabel, "LinkedIn")
         icon.savedLink = nil
-        XCTAssertEqual(icon.displayLabel, "Business")
-        XCTAssertEqual(icon.displayIcon, .symbol("briefcase"))
+        XCTAssertEqual(icon.displayLabel, "")
+        XCTAssertEqual(icon.displayIcon, .symbol("plus"))
     }
 }
