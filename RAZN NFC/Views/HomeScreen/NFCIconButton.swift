@@ -56,8 +56,9 @@ struct NFCIconButton: View {
             .font(.custom(Constants.Fonts.interRegular, size: labelFontSize))
             .foregroundStyle(accentColor)
             .lineLimit(1)
-            .minimumScaleFactor(0.65)
-            .padding(.horizontal, 3)
+            // Same font size for every label (no shrinking); names are already ≤ 11 letters.
+            .allowsTightening(true)
+            .padding(.horizontal, 2)
     }
 
     var body: some View {

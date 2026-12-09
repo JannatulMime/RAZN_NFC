@@ -57,15 +57,45 @@ struct NFCIcon: Identifiable, Equatable {
         detectedService?.name ?? "Link"
     }
 
-    /// `https://www.mysite.com/a/b` → `mysite.com`. Falls back to the trimmed text.
+    /// Longest name shown in full in the small slot; longer ones show `slotTruncatedLength` letters + `…`.
+    static let slotMaxLength = 11
+    static let slotTruncatedLength = 8
+
+    /// Slot name for an unrecognized website: only the site name, no `www.` or extension,
+    /// at most 11 letters, else 8 letters + `…` (the font never shrinks).
+    /// `https://www.mysite.com/a/b` → `Mysite`, `internationalbusinessmachines.com` → `Internat…`.
     static func domainLabel(for link: String?) -> String {
         let trimmed = link?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let normalized = LinkNormalizer.normalize(trimmed)
-        if var host = URLComponents(string: normalized)?.host?.lowercased(), !host.isEmpty {
-            if host.hasPrefix("www.") { host.removeFirst(4) }
-            return host
+        let name: String
+        if let host = URLComponents(string: normalized)?.host?.lowercased(), !host.isEmpty {
+            name = siteName(fromHost: host)
+        } else {
+            name = trimmed
         }
-        return trimmed
+        return shortSlotName(name)
+    }
+
+    /// Second-level extensions that sit in front of a country code (`example.co.uk`).
+    private static let secondLevelExtensions: Set<String> = ["co", "com", "org", "net", "gov", "edu", "ac", "ne", "or", "go"]
+
+    /// `www.shop.example.co.uk` → `example`.
+    static func siteName(fromHost host: String) -> String {
+        var labels = host.split(separator: ".").map(String.init).filter { !$0.isEmpty }
+        if labels.first == "www" { labels.removeFirst() }
+        guard labels.count >= 2 else { return labels.first ?? host }
+        labels.removeLast() // .com / .it / .uk …
+        if labels.count >= 2, let last = labels.last, secondLevelExtensions.contains(last) {
+            labels.removeLast() // .co of .co.uk
+        }
+        return labels.last ?? host
+    }
+
+    static func shortSlotName(_ name: String) -> String {
+        guard let first = name.first else { return name }
+        let capitalized = String(first).uppercased() + name.dropFirst()
+        guard capitalized.count > slotMaxLength else { return capitalized }
+        return String(capitalized.prefix(slotTruncatedLength)) + "…"
     }
 }
 

@@ -57,10 +57,14 @@ final class NFCLinkDisplayFormatterTests: XCTestCase {
             NFCLinkDisplayFormatter.displayLabel(for: "https://t.me/razn_support"),
             "Telegram • @razn_support"
         )
-        // "Telegram • @razvanchiricia" is 26 chars → middle-truncate handle to 14
         XCTAssertEqual(
             NFCLinkDisplayFormatter.displayLabel(for: "https://t.me/razvanchiricia"),
-            "Telegram • @razvan…iricia"
+            "Telegram • @razvanchiricia"
+        )
+        // Over the cap → middle-truncate the handle only.
+        XCTAssertEqual(
+            NFCLinkDisplayFormatter.displayLabel(for: "https://t.me/razvanchiricia_official_it"),
+            "Telegram • @razvanch…ficial_it"
         )
         assertWithinLimit(NFCLinkDisplayFormatter.displayLabel(for: "https://t.me/razvanchiricia"))
     }
@@ -74,10 +78,9 @@ final class NFCLinkDisplayFormatterTests: XCTestCase {
             NFCLinkDisplayFormatter.displayLabel(for: "https://www.linkedin.com/company/razn"),
             "LinkedIn • Razn"
         )
-        // "LinkedIn • Razvan Chiricia" is 27 chars → middle-truncate name to 14
         XCTAssertEqual(
             NFCLinkDisplayFormatter.displayLabel(for: "https://www.linkedin.com/in/razvan-chiricia"),
-            "LinkedIn • Razvan …iricia"
+            "LinkedIn • Razvan Chiricia"
         )
         assertWithinLimit(
             NFCLinkDisplayFormatter.displayLabel(for: "https://www.linkedin.com/in/razvan-chiricia")
@@ -139,20 +142,111 @@ final class NFCLinkDisplayFormatterTests: XCTestCase {
         )
     }
 
+    // MARK: - Feedback 7.0 (#2–#9)
+
+    func testFacebookTechnicalLinksShowOnlyFacebook() {
+        let technical = [
+            "https://www.facebook.com/share/192dHKbm9x/?mibextid=wwXIfr",
+            "https://facebook.com/profile.php?id=100064512345678",
+            "https://www.facebook.com/100064512345678",
+            "https://www.facebook.com/reel/123456789012345",
+            "https://fb.watch/AbC12dEf3/",
+        ]
+        for link in technical {
+            XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: link), "Facebook", link)
+        }
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "https://facebook.com/razn.it"), "Facebook • razn.it")
+    }
+
+    func testSpotifyShowsContentTypeNotID() {
+        let cases: [(String, String)] = [
+            ("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc", "Spotify • Track"),
+            ("https://open.spotify.com/intl-it/album/1ATL5GLyefJaxhQzSPVrLX", "Spotify • Album"),
+            ("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "Spotify • Playlist"),
+            ("https://open.spotify.com/artist/0OdUWJ0sBjDrqHygGUXeCF", "Spotify • Artist"),
+            ("https://spotify.link/AbCdEf123", "Spotify"),
+        ]
+        for (link, expected) in cases {
+            XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: link), expected, link)
+        }
+    }
+
+    func testRevolutUsernameAsWritten() {
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "https://revolut.me/razpayment"), "Revolut • razpayment")
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "revolut.me/@razpayment"), "Revolut • razpayment")
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "https://www.revolut.com/it-IT/"), "Revolut")
+    }
+
+    func testGoogleReview() {
+        let links = [
+            "https://g.page/r/CRz1aBcDeFgHEBM/review",
+            "https://search.google.com/local/writereview?placeid=ChIJxyz",
+            "https://www.google.com/maps/place/Razn/@41.9,12.5,17z/data=!4m8!3m7!9m1!1b1?entry=ttu&review=1",
+        ]
+        for link in links {
+            XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: link), "Google • Review", link)
+        }
+    }
+
+    func testRaznStartPage() {
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "https://razn.it/start"), "RAZN • Start")
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "https://www.razn.it/"), "RAZN • razn.it")
+    }
+
+    func testLinkedInDropsTrailingID() {
+        XCTAssertEqual(
+            NFCLinkDisplayFormatter.displayLabel(for: "https://www.linkedin.com/in/razvan-chiricia-2855b9413"),
+            "LinkedIn • Razvan Chiricia"
+        )
+        XCTAssertEqual(
+            NFCLinkDisplayFormatter.parts(for: "https://www.linkedin.com/in/razvan-chiricia-2855b9413").truncation,
+            .tail
+        )
+    }
+
+    func testYouTubeHandleWithoutQueryAndKeepsLastFour() {
+        XCTAssertEqual(
+            NFCLinkDisplayFormatter.parts(for: "https://youtube.com/@razvanchiricia1708?si=AbCdEf").identifier,
+            "@razvanchiricia1708"
+        )
+        XCTAssertEqual(
+            NFCLinkDisplayFormatter.truncate("@razvanchiricia1708", maxLength: 12, mode: .keepEnd),
+            "@razvan…1708"
+        )
+        let label = NFCLinkDisplayFormatter.displayLabel(for: "https://youtube.com/@razvanchiricia1708?si=AbCdEf")
+        XCTAssertTrue(label.hasPrefix("YouTube • @razvan"), label)
+        XCTAssertTrue(label.hasSuffix("1708"), label)
+        assertWithinLimit(label)
+    }
+
+    func testSnapchat() {
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "https://snapchat.com/add/razn.it"), "Snapchat • @razn.it")
+        XCTAssertEqual(NFCLinkDisplayFormatter.displayLabel(for: "https://snapchat.com/t/A7WGgiVe"), "Snapchat")
+    }
+
+    func testTechnicalIDHeuristic() {
+        for id in ["192dHKbm9x", "A7WGgiVe", "100064512345678", "2855b9413"] {
+            XCTAssertTrue(NFCLinkDisplayFormatter.looksTechnicalID(id), id)
+        }
+        for name in ["razn.it", "razvanchiricia1708", "jane_doe", "razpayment", "Start"] {
+            XCTAssertFalse(NFCLinkDisplayFormatter.looksTechnicalID(name), name)
+        }
+    }
+
     // MARK: - Websites (path-aware)
 
     func testRaznItPagesAreDistinguishable() {
         XCTAssertEqual(
             NFCLinkDisplayFormatter.displayLabel(for: "https://razn.it/pages/start"),
-            "razn.it • Start"
+            "RAZN • Start"
         )
         XCTAssertEqual(
             NFCLinkDisplayFormatter.displayLabel(for: "https://razn.it/pages/il-centimetro-rosso-di-vlad"),
-            "razn.it • Il Cent…Di Vlad"
+            "RAZN • Il Centimet…sso Di Vlad"
         )
         XCTAssertEqual(
             NFCLinkDisplayFormatter.displayLabel(for: "https://razn.it"),
-            "razn.it"
+            "RAZN • razn.it"
         )
         assertWithinLimit(
             NFCLinkDisplayFormatter.displayLabel(for: "https://razn.it/pages/il-centimetro-rosso-di-vlad")
@@ -172,12 +266,12 @@ final class NFCLinkDisplayFormatterTests: XCTestCase {
 
     // MARK: - Budget helpers
 
-    func testComposeNeverExceeds25Characters() {
+    func testComposeNeverExceedsMaxLength() {
         let label = NFCLinkDisplayFormatter.compose(
             platform: "Telegram",
-            identifier: "@very_long_username_here"
+            identifier: "@very_long_username_here_and_more"
         )
-        XCTAssertEqual(label.count, 25)
+        XCTAssertEqual(label.count, NFCLinkDisplayFormatter.maxLength)
         XCTAssertTrue(label.hasPrefix("Telegram • "))
         XCTAssertTrue(label.contains("…"))
     }
@@ -211,6 +305,12 @@ final class NFCLinkDisplayFormatterTests: XCTestCase {
     // MARK: - Helpers
 
     private func assertWithinLimit(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertLessThanOrEqual(label.count, 25, "Label exceeded 25 chars: \(label)", file: file, line: line)
+        XCTAssertLessThanOrEqual(
+            label.count,
+            NFCLinkDisplayFormatter.maxLength,
+            "Label exceeded \(NFCLinkDisplayFormatter.maxLength) chars: \(label)",
+            file: file,
+            line: line
+        )
     }
 }

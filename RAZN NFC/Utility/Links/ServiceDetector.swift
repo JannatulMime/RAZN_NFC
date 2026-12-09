@@ -97,6 +97,7 @@ enum ServiceDetector {
     static let substack = LinkService(id: "substack", name: "Substack", icon: .asset("brand_substack"))
     static let medium = LinkService(id: "medium", name: "Medium", icon: .asset("brand_medium"))
     static let zoom = LinkService(id: "zoom", name: "Zoom", icon: .asset("brand_zoom"))
+    static let razn = LinkService(id: "razn", name: "RAZN", icon: .asset("brand_razn"))
     static let email = LinkService(id: "email", name: "Email", icon: .symbol("envelope"))
     static let phone = LinkService(id: "phone", name: "Phone", icon: .symbol("phone"))
     static let sms = LinkService(id: "sms", name: "SMS", icon: .symbol("message"))
@@ -151,6 +152,7 @@ enum ServiceDetector {
         Rule(service: substack, hosts: ["substack.com"]),
         Rule(service: medium, hosts: ["medium.com"]),
         Rule(service: zoom, hosts: ["zoom.us", "zoom.com"]),
+        Rule(service: razn, hosts: ["razn.it"]),
         Rule(service: email, schemes: ["mailto"]),
         Rule(service: phone, schemes: ["tel"]),
         Rule(service: sms, schemes: ["sms"]),

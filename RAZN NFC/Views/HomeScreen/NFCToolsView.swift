@@ -43,7 +43,8 @@ struct NFCToolsView: View {
 
             VStack(spacing: 0) {
                 header
-                   // .padding(.horizontal, 12)
+                    // RAZN logo + ? sit 12 pt below the safe-area top (the VStack respects the safe area).
+                    .padding(.top, 12)
                 Spacer()
               legacyHeroSection
                     .allowsHitTesting(false)
@@ -64,7 +65,8 @@ struct NFCToolsView: View {
                 
 
                 discoverButton
-                    .padding(.bottom, 8)
+                    // Explore sits 18 pt above the safe-area bottom (was 8).
+                    .padding(.bottom, 18)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.horizontal, 20)
@@ -93,7 +95,6 @@ struct NFCToolsView: View {
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .keyboardLayoutLocked()
         .contentShape(Rectangle())
         .onTapGesture {
             dismissKeyboard()

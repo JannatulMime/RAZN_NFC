@@ -177,12 +177,45 @@ final class MessageInputModelTests: XCTestCase {
     }
 
     func testBackspaceOverFormattingCharacterDeletesADigit() {
+        // Caret right after the space in "366 |676": backspace removes the space → also the 6 before it.
+        XCTAssertEqual(
+            MessageInputModel.applyingEdit(to: "366 676", range: NSRange(location: 3, length: 1), replacement: ""),
+            "36676"
+        )
+        // A normal backspace on a digit only removes that digit.
         let sut = makeSUT()
         sut.updatePhoneText("366676")
         XCTAssertEqual(sut.phoneText, "366 676")
-        // Same digits, one character shorter = the space was deleted.
-        sut.updatePhoneText("366676")
+        sut.updatePhoneText(
+            MessageInputModel.applyingEdit(to: sut.phoneText, range: NSRange(location: 6, length: 1), replacement: "")
+        )
         XCTAssertEqual(sut.phoneText, "366 67")
+    }
+
+    /// Regression (feedback 7.0 #1): the field re-sending the number without its spaces
+    /// (e.g. when it loses focus on Save) used to look like a backspace and drop the last digit.
+    func testResendingSameDigitsWithoutSpacesKeepsAllDigits() {
+        let sut = makeSUT()
+        sut.paste("3666760704")
+        XCTAssertEqual(sut.phoneText, "366 676 0704")
+        sut.updatePhoneText("3666760704")
+        XCTAssertEqual(sut.phoneText, "366 676 0704")
+        XCTAssertEqual(sut.outputLink, "https://wa.me/393666760704")
+    }
+
+    func testTypingTenDigitItalianNumberSavesAllDigits() {
+        let sut = makeSUT()
+        for digit in "3666760704" {
+            let current = sut.mode == .phone ? sut.phoneText : sut.linkText
+            let edited = MessageInputModel.applyingEdit(
+                to: current,
+                range: NSRange(location: (current as NSString).length, length: 0),
+                replacement: String(digit)
+            )
+            if sut.mode == .phone { sut.updatePhoneText(edited) } else { sut.updateLinkText(edited) }
+        }
+        XCTAssertEqual(sut.phoneText, "366 676 0704")
+        XCTAssertEqual(sut.outputLink, "https://wa.me/393666760704")
     }
 
     // MARK: - URLs are saved unchanged

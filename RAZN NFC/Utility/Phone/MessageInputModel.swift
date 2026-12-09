@@ -148,13 +148,11 @@ final class MessageInputModel: ObservableObject {
             mode = .phone
         }
 
-        var newDigits = PhoneNumberService.digits(in: newValue)
-        let oldDigits = PhoneNumberService.digits(in: phoneText)
-        // Backspace on a formatting character (space, dash, bracket): remove the digit before it,
-        // otherwise re-formatting would put the character straight back.
-        if newDigits == oldDigits, newValue.count < phoneText.count, !newDigits.isEmpty, !newValue.contains("+") {
-            newDigits.removeLast()
-        }
+        // Only the digits matter here. Backspace over a space/dash is handled by the text field
+        // (`applyingEdit`), which knows exactly which character was deleted. Guessing it from the
+        // text length here dropped the last digit whenever the field re-sent the same number
+        // without its spaces (e.g. on Save: "3666760704" → "366676070").
+        let newDigits = PhoneNumberService.digits(in: newValue)
 
         let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.hasPrefix("+") || newDigits.hasPrefix("00") {
@@ -178,6 +176,32 @@ final class MessageInputModel: ObservableObject {
         let limited = String(newDigits.prefix(PhoneNumberService.maxNationalDigits + country.dialCode.count))
         let national = service.resolveNationalNumber(limited, country: country, allowDialCodeStrip: true)
         applyNational(String(national.prefix(PhoneNumberService.maxNationalDigits)))
+    }
+
+    /// Applies one keyboard edit (`range` replaced by `replacement`) to the formatted phone text.
+    /// Deleting only formatting characters (`366 |676` + backspace) also deletes the digit before
+    /// them, otherwise re-formatting would put the space straight back.
+    static func applyingEdit(to text: String, range: NSRange, replacement: String) -> String {
+        let ns = text as NSString
+        let safeLocation = min(max(0, range.location), ns.length)
+        var safeRange = NSRange(location: safeLocation, length: min(max(0, range.length), ns.length - safeLocation))
+
+        if replacement.isEmpty, safeRange.length > 0 {
+            let removed = ns.substring(with: safeRange)
+            if PhoneNumberService.digits(in: removed).isEmpty {
+                // Walk back to the previous digit and delete it too.
+                var index = safeRange.location - 1
+                while index >= 0 {
+                    let scalar = ns.character(at: index)
+                    if scalar >= 48 && scalar <= 57 { break }
+                    index -= 1
+                }
+                if index >= 0 {
+                    safeRange = NSRange(location: index, length: safeRange.location + safeRange.length - index)
+                }
+            }
+        }
+        return ns.replacingCharacters(in: safeRange, with: replacement)
     }
 
     /// Called on every edit of the link field. The text is never changed.

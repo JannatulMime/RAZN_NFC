@@ -22,14 +22,18 @@ struct ButtonIconView: View {
                 .font(.system(size: size, weight: .regular))
                 .foregroundStyle(color)
         case .asset(let name):
+            // Wordmarks (RAZN) are wide: give them more width at a smaller height so they stay legible.
+            let isWide = Self.wideAssets.contains(name)
             Image(name)
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: size * 0.92, height: size * 0.92)
+                .frame(width: size * (isWide ? 1.7 : 0.92), height: size * (isWide ? 0.7 : 0.92))
                 .foregroundStyle(color)
         }
     }
+
+    private static let wideAssets: Set<String> = ["brand_razn"]
 }
 
 struct ButtonIconView_Previews: PreviewProvider {

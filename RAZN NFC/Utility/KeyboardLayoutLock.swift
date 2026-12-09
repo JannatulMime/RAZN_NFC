@@ -13,7 +13,11 @@ private protocol HostingKeyboardSafeAreaDisabling {
 extension UIHostingController: HostingKeyboardSafeAreaDisabling {
     func disableHostingKeyboardSafeArea() {
         if #available(iOS 16.4, *) {
-            safeAreaRegions.remove(.keyboard)
+            // Only write when needed: every write invalidates the hosting controller's layout,
+            // and this runs on each layout pass (many of them when the app comes back to the foreground).
+            if safeAreaRegions.contains(.keyboard) {
+                safeAreaRegions.remove(.keyboard)
+            }
         }
     }
 }

@@ -10,6 +10,8 @@ import FirebaseCore
 
 @main
 struct RAZN_NFCApp: App {
+    @StateObject private var nfcWriteInfoVM = NFCWriteInfoVM()
+
     init() {
         FirebaseApp.configure()
         print("Firebase App configured")
@@ -24,12 +26,10 @@ struct RAZN_NFCApp: App {
     }
 
     var body: some Scene {
-        @StateObject var nfcWriteInfoVM: NFCWriteInfoVM = NFCWriteInfoVM()
-
         WindowGroup {
+            // The keyboard layout lock is installed once, in RootView.
             RootView()
                 .environmentObject(nfcWriteInfoVM)
-                .keyboardLayoutLocked()
             //ContentView()
         }
     }

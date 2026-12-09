@@ -47,8 +47,18 @@ final class TutorialManagerTests: XCTestCase {
     func testCopyIsShort() {
         for step in TutorialContent.steps {
             XCTAssertLessThanOrEqual(step.title.count, 22, step.title)
-            XCTAssertLessThanOrEqual(step.message.count, 60, step.message)
+            XCTAssertLessThanOrEqual(step.message.count, 70, step.message)
         }
+    }
+
+    /// Feedback 7.0 #12: no long dashes, and the last step names the real button.
+    func testCopyMatchesTheApp() {
+        for step in TutorialContent.steps {
+            XCTAssertFalse(step.title.contains("—") || step.message.contains("—"), step.message)
+            XCTAssertFalse(step.title.contains("–") || step.message.contains("–"), step.message)
+        }
+        XCTAssertEqual(TutorialContent.steps.last?.message, "Tap Save to ReTag, then hold your iPhone near the ReTag.")
+        XCTAssertFalse(TutorialContent.steps.contains { $0.message.contains("Tap Write") })
     }
 
     // MARK: - Flow

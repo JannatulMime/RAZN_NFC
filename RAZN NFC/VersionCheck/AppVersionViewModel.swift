@@ -20,15 +20,25 @@ final class AppVersionViewModel: ObservableObject {
     private let urlOpener: (URL) -> Void
 
     private var checkTask: Task<Void, Never>?
+    /// When the server last confirmed this version is allowed.
+    private var lastAllowedCheck: Date?
+    /// While allowed, returning to the foreground re-asks the server at most this often.
+    /// (A required update is always rechecked, so coming back from the App Store unblocks at once.)
+    private let foregroundRecheckInterval: TimeInterval
+    private let now: () -> Date
 
     init(
         fetcher: AppVersionFetching = AppVersionService(),
         installedVersionProvider: InstalledVersionProviding = BundleInstalledVersionProvider(),
-        urlOpener: @escaping (URL) -> Void = { UIApplication.shared.open($0) }
+        urlOpener: @escaping (URL) -> Void = { UIApplication.shared.open($0) },
+        foregroundRecheckInterval: TimeInterval = 30 * 60,
+        now: @escaping () -> Date = Date.init
     ) {
         self.fetcher = fetcher
         self.installedVersionProvider = installedVersionProvider
         self.urlOpener = urlOpener
+        self.foregroundRecheckInterval = foregroundRecheckInterval
+        self.now = now
     }
 
     func checkOnLaunch() {
@@ -36,9 +46,14 @@ final class AppVersionViewModel: ObservableObject {
         performCheck()
     }
 
-    /// Recheck when returning to foreground. Skips if a check is already in flight.
+    /// Recheck when returning to foreground. Skips if a check is already in flight, or if the
+    /// app is allowed and was confirmed recently (keeps the resume from the app switcher smooth).
     func recheckIfNeededOnBecomeActive() {
         guard checkTask == nil else { return }
+        if state == .allowed, let last = lastAllowedCheck,
+           now().timeIntervalSince(last) < foregroundRecheckInterval {
+            return
+        }
         performCheck()
     }
 
@@ -88,7 +103,7 @@ final class AppVersionViewModel: ObservableObject {
             print("[AppVersion] CFBundleShortVersionString missing or empty — fail open")
             // Fail open so the main UI is not blocked by a bad local version string.
             if case .updateRequired = previousState { return }
-            state = .allowed
+            setState(.allowed)
             return
         }
 
@@ -106,19 +121,27 @@ final class AppVersionViewModel: ObservableObject {
             print("[AppVersion] requiresForceUpdate=\(requiresUpdate)")
 
             if requiresUpdate {
-                state = .updateRequired(
+                setState(.updateRequired(
                     message: config.updateMessage,
                     appStoreURL: config.resolvedAppStoreURL
-                )
+                ))
             } else {
-                state = .allowed
+                lastAllowedCheck = now()
+                setState(.allowed)
             }
         } catch {
             print("[AppVersion] check failed (fail open): \(error)")
             if Task.isCancelled { return }
             // Fail open: keep the app usable unless a prior check already required an update.
             if case .updateRequired = previousState { return }
-            state = .allowed
+            setState(.allowed)
         }
+    }
+
+    /// Publishes only real changes: re-assigning the same value would still re-render the whole
+    /// screen tree (RootView observes this object) right while the app is resuming.
+    private func setState(_ newState: AppVersionCheckState) {
+        guard state != newState else { return }
+        state = newState
     }
 }

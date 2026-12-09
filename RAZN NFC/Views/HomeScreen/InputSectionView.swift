@@ -47,11 +47,7 @@ struct InputSectionView: View {
                     .focused($isFieldFocused)
 
                     if showsDisplayOverlay {
-                        Text(displayLabel)
-                            .font(.custom(Constants.Fonts.interRegular, size: 16))
-                            .foregroundColor(Color.black.opacity(0.85))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                        DisplayLabelView(parts: NFCLinkDisplayFormatter.parts(for: text))
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -153,6 +149,40 @@ struct InputSectionView: View {
 
     private func isValidWebURLInput(_ raw: String) -> Bool {
         LinkNormalizer.isValidWebURL(raw)
+    }
+}
+
+/// `Platform • identifier` on one line. When it does not fit, only the identifier is shortened
+/// (`LinkedIn • Razvan Chiri…`, `YouTube • @razvan…1708`); the platform name stays readable.
+private struct DisplayLabelView: View {
+    let parts: NFCLinkDisplayFormatter.Parts
+
+    private var font: Font { .custom(Constants.Fonts.interRegular, size: 16) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(parts.platform)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .layoutPriority(1)
+            if let identifier = parts.identifier, !identifier.isEmpty {
+                Text(NFCLinkDisplayFormatter.separator)
+                    .fixedSize()
+                    .layoutPriority(1)
+                Text(displayedIdentifier(identifier))
+                    .lineLimit(1)
+                    .truncationMode(parts.truncation == .tail ? .tail : .middle)
+            }
+        }
+        .font(font)
+        .foregroundColor(Color.black.opacity(0.85))
+    }
+
+    /// The formatter's length cap, applied with the identifier's own rule.
+    private func displayedIdentifier(_ identifier: String) -> String {
+        let composed = NFCLinkDisplayFormatter.compose(parts)
+        let prefix = parts.platform + NFCLinkDisplayFormatter.separator
+        return composed.hasPrefix(prefix) ? String(composed.dropFirst(prefix.count)) : identifier
     }
 }
 

@@ -298,6 +298,39 @@ final class AppVersionViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .allowed)
     }
 
+    // MARK: - Foreground resume (feedback 7.0 #11)
+
+    func testAllowedAppDoesNotRefetchOnEveryForeground() async {
+        let fetcher = MockFetcher(result: .success(makeConfig(force: false)))
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        let sut = AppVersionViewModel(
+            fetcher: fetcher,
+            installedVersionProvider: MockInstalledVersion(shortVersionString: "5.0"),
+            foregroundRecheckInterval: 1800,
+            now: { clock }
+        )
+
+        sut.checkOnLaunch()
+        await waitForState(sut) { $0 == .allowed }
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(fetcher.fetchCount, 1)
+
+        // Back from the app switcher a minute later: no network call, no re-render.
+        clock = clock.addingTimeInterval(60)
+        sut.recheckIfNeededOnBecomeActive()
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(fetcher.fetchCount, 1)
+
+        // After the interval it checks again.
+        clock = clock.addingTimeInterval(1800)
+        sut.recheckIfNeededOnBecomeActive()
+        let deadline = Date().addingTimeInterval(1.0)
+        while Date() < deadline, fetcher.fetchCount < 2 {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(fetcher.fetchCount, 2)
+    }
+
     // MARK: - Config decoding helpers
 
     func testConfigParsingFromFirestoreData() throws {

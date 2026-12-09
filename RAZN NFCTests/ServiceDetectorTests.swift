@@ -105,8 +105,13 @@ final class ServiceDetectorTests: XCTestCase {
 
     // MARK: - Unknown → generic
 
+    func testRaznIsRecognized() {
+        assertDetects(["https://razn.it", "https://www.razn.it/start", "razn.it/pages/start"], ServiceDetector.razn)
+    }
+
     func testUnknownLinksReturnNil() {
-        XCTAssertNil(ServiceDetector.detect("https://razn.it"))
+        XCTAssertNil(ServiceDetector.detect("https://example.it"))
+        XCTAssertNil(ServiceDetector.detect("https://notrazn.it"))
         XCTAssertNil(ServiceDetector.detect("https://notinstagram.com/razn"))
         XCTAssertNil(ServiceDetector.detect("https://instagram.com.evil.io/razn"))
         XCTAssertNil(ServiceDetector.detect("hello"))

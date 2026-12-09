@@ -162,7 +162,7 @@ private struct ButtonPreview: View {
                         .font(.custom(Constants.Fonts.interRegular, size: 12))
                         .foregroundStyle(.black)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.65)
+                        .allowsTightening(true)
                         .padding(.horizontal, 4)
                 } else {
                     ButtonIconView(icon: .symbol("plus"), size: 32, color: Color.black.opacity(0.35))

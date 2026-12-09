@@ -27,26 +27,26 @@ struct TutorialStep: Equatable, Identifiable {
 }
 
 enum TutorialContent {
-    /// Very short copy by design: one title + one line per step.
+    /// Very short copy by design: one title + one line per step. No long dashes.
     static let steps: [TutorialStep] = [
         TutorialStep(id: 1, target: .socialButton,
                      title: "Hold to save",
-                     message: "Press and hold a button to save your link."),
+                     message: "Hold any + to save a link."),
         TutorialStep(id: 2, target: .socialButton,
-                     title: "Tap · Double tap",
-                     message: "Tap to recall the link. Double tap to open it."),
+                     title: "Tap or double tap",
+                     message: "Tap to recall. Double tap to open."),
         TutorialStep(id: 3, target: .messagesButton,
                      title: "Phone number",
-                     message: "Type a number — we create the WhatsApp chat link."),
+                     message: "Enter a phone number. We create the WhatsApp link."),
         TutorialStep(id: 4, target: .buttonGrid,
-                     title: "Any link, any button",
-                     message: "Every + works the same. We pick the icon for you."),
+                     title: "Any link, any +",
+                     message: "Save any link in any +. We recognize the service automatically."),
         TutorialStep(id: 5, target: .mainField,
                      title: "Or paste here",
-                     message: "Paste any link directly into this field."),
+                     message: "Paste any link here to use it directly with your ReTag."),
         TutorialStep(id: 6, target: .writeButton,
                      title: "Save to ReTag",
-                     message: "Tap Write and hold your iPhone near the ReTag."),
+                     message: "Tap Save to ReTag, then hold your iPhone near the ReTag."),
     ]
 }
 

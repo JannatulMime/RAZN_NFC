@@ -48,9 +48,29 @@ final class QuickButtonTests: XCTestCase {
     }
 
     func testUnknownLinkShowsLinkIconAndDomain() {
-        let icon = NFCIcon(type: .website, savedLink: "https://www.razn.it/menu")
-        XCTAssertEqual(icon.displayLabel, "razn.it")
+        let icon = NFCIcon(type: .website, savedLink: "https://www.mysite.com/menu")
+        XCTAssertEqual(icon.displayLabel, "Mysite")
         XCTAssertEqual(icon.displayIcon, .symbol("link"))
+    }
+
+    // Feedback 7.0 #10: only the site name, no extension, ≤ 11 letters else 8 letters + "…".
+    func testUnknownWebsiteSlotShowsShortSiteName() {
+        let cases: [(String, String)] = [
+            ("https://internationalbusinessmachines.com", "Internat…"),
+            ("https://www.example.it/a/b", "Example"),
+            ("https://shop.mybrand.co.uk", "Mybrand"),
+            ("https://supermarkets.org", "Supermar…"),
+            ("https://abcdefghijk.net", "Abcdefghijk"),
+        ]
+        for (link, expected) in cases {
+            XCTAssertEqual(NFCIcon(type: .website, savedLink: link).displayLabel, expected, link)
+        }
+    }
+
+    func testRaznLinkShowsRaznInSlot() {
+        let icon = NFCIcon(type: .website, savedLink: "https://razn.it/start")
+        XCTAssertEqual(icon.displayLabel, "RAZN")
+        XCTAssertEqual(icon.displayIcon, .asset("brand_razn"))
     }
 
     func testEmptySlotShowsOnlyPlus() {

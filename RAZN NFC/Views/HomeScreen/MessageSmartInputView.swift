@@ -15,9 +15,10 @@ struct MessageSmartInputView: View {
     @ObservedObject var model: MessageInputModel
     @State private var showCountryPicker = false
     @FocusState private var focusedField: Field?
+    /// The phone field is a UIKit field, so its focus is tracked separately.
+    @State private var phoneFocused = false
 
     private enum Field: Hashable {
-        case phone
         case link
     }
 
@@ -64,12 +65,17 @@ struct MessageSmartInputView: View {
         .sheet(isPresented: $showCountryPicker) {
             CountryPickerView(service: model.service, selected: model.country) { country in
                 model.selectCountry(country)
-                focusedField = .phone
+                phoneFocused = true
             }
         }
         .onChange(of: model.mode) { newMode in
             // Different keyboards (numeric vs URL) need a re-focus to apply.
-            focusedField = newMode == .phone ? .phone : .link
+            if newMode == .phone {
+                phoneFocused = true
+            } else {
+                phoneFocused = false
+                focusedField = .link
+            }
         }
     }
 
@@ -113,21 +119,15 @@ struct MessageSmartInputView: View {
     private var fieldView: some View {
         switch model.mode {
         case .phone:
-            TextField(
-                "",
-                text: Binding(
-                    get: { model.phoneText },
-                    set: { model.updatePhoneText($0) }
-                ),
-                prompt: Text(model.phonePlaceholder)
-                    .foregroundColor(placeholderColor)
-                    .font(.custom(Constants.Fonts.interRegular, size: 14))
+            // UIKit field: it sees each edit (range + text), so the formatted number and the
+            // saved number can never drift apart (that drift cost Italian numbers their last digit).
+            PhoneNumberTextField(
+                model: model,
+                placeholder: model.phonePlaceholder,
+                placeholderColor: UIColor(placeholderColor),
+                isFocused: $phoneFocused
             )
-            .keyboardType(.phonePad)
-            .textContentType(.telephoneNumber)
-            .foregroundColor(Color.black.opacity(0.85))
-            .font(.custom(Constants.Fonts.interRegular, size: 16))
-            .focused($focusedField, equals: .phone)
+            .frame(height: 22)
             .accessibilityLabel("Phone number")
         case .link:
             TextField(
@@ -176,6 +176,123 @@ struct MessageSmartInputView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Paste")
+    }
+}
+
+// MARK: - Phone text field
+
+/// Number field backed by `UITextField`. Every keystroke or paste goes through
+/// `MessageInputModel.applyingEdit` + `updatePhoneText`, and the field always shows exactly
+/// `model.phoneText`, so what the user sees is what gets saved.
+private struct PhoneNumberTextField: UIViewRepresentable {
+    @ObservedObject var model: MessageInputModel
+    let placeholder: String
+    let placeholderColor: UIColor
+    @Binding var isFocused: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.delegate = context.coordinator
+        field.keyboardType = .phonePad
+        field.textContentType = .telephoneNumber
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.font = UIFont(name: Constants.Fonts.interRegular, size: 16) ?? .systemFont(ofSize: 16)
+        field.textColor = UIColor.black.withAlphaComponent(0.85)
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.text = model.phoneText
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.parent = self
+        if field.text != model.phoneText {
+            field.text = model.phoneText
+        }
+        field.attributedPlaceholder = NSAttributedString(
+            string: placeholder,
+            attributes: [
+                .foregroundColor: placeholderColor,
+                .font: UIFont(name: Constants.Fonts.interRegular, size: 14) ?? .systemFont(ofSize: 14),
+            ]
+        )
+        if isFocused, !field.isFirstResponder {
+            DispatchQueue.main.async { field.becomeFirstResponder() }
+        }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: PhoneNumberTextField
+
+        init(_ parent: PhoneNumberTextField) {
+            self.parent = parent
+        }
+
+        func textField(
+            _ textField: UITextField,
+            shouldChangeCharactersIn range: NSRange,
+            replacementString string: String
+        ) -> Bool {
+            let current = textField.text ?? ""
+            let proposed = MessageInputModel.applyingEdit(to: current, range: range, replacement: string)
+            // Digits before the caret, so the caret can be put back after re-formatting.
+            let caretInProposed = min(range.location + (string as NSString).length, (proposed as NSString).length)
+            let digitsBeforeCaret = PhoneNumberService.digits(
+                in: (proposed as NSString).substring(to: max(0, min(caretInProposed, (proposed as NSString).length)))
+            ).count
+            let isDeletion = string.isEmpty
+
+            let model = parent.model
+            model.updatePhoneText(proposed)
+            guard model.mode == .phone else { return false } // a link was pasted: the view switches field
+
+            let formatted = model.phoneText
+            textField.text = formatted
+            let caretDigits: Int
+            if isDeletion {
+                // Digits up to the end of the deleted range, minus the digits actually removed.
+                let end = min(range.location + range.length, (current as NSString).length)
+                let before = PhoneNumberService.digits(in: (current as NSString).substring(to: end)).count
+                let removed = PhoneNumberService.digits(in: current).count - PhoneNumberService.digits(in: proposed).count
+                caretDigits = max(0, before - removed)
+            } else {
+                caretDigits = digitsBeforeCaret
+            }
+            placeCaret(in: textField, afterDigits: min(caretDigits, PhoneNumberService.digits(in: formatted).count), text: formatted)
+            textField.sendActions(for: .editingChanged)
+            return false
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            if !parent.isFocused { parent.isFocused = true }
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            if parent.isFocused { parent.isFocused = false }
+        }
+
+        private func placeCaret(in field: UITextField, afterDigits count: Int, text: String) {
+            var offset = 0
+            var seen = 0
+            if count > 0 {
+                for (index, scalar) in text.unicodeScalars.enumerated() {
+                    if scalar.value >= 48 && scalar.value <= 57 {
+                        seen += 1
+                        if seen == count {
+                            offset = index + 1
+                            break
+                        }
+                    }
+                }
+            }
+            // Formatted text is ASCII digits/spaces/dashes/brackets, so scalar offsets = UTF-16 offsets.
+            if let position = field.position(from: field.beginningOfDocument, offset: offset) {
+                field.selectedTextRange = field.textRange(from: position, to: position)
+            }
+        }
     }
 }
 
